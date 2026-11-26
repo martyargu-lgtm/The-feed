@@ -1,7 +1,7 @@
 // Stato di gioco: profilo, avatar, variabili, flag delle scelte. Salvato nel browser.
 const KEY = 'cleangirl_save_v1';
 
-export const VAR_MAX = 10;            // scala delle barre (modificabile quando avremo gli script completi)
+export const VAR_MAX = 100;           // scala delle barre (revisione 9: 0–100, incrementi proporzionali ai risultati)
 export const VARS = {
   rapporti: { label: 'Rapporti reali', cls: 'rr' },
   approvazione: { label: 'Approvazione online', cls: 'ao' },
@@ -16,8 +16,10 @@ function fresh() {
     base: null,           // 'F' (personaggio sinistro) | 'M' (personaggio destro)
     avatar: null,         // configurazione dell'avatar (vedi avatar.js)
     vars: { rapporti: 0, approvazione: 0 },
+    scale: 100,           // salvataggi senza 'scale' erano in decimi (0–10): vengono convertiti in restore()
     varsActive: false,    // le barre compaiono solo dalla Scena 1
     day: 1,
+    collezione: [],       // conoscenze della partita (polaroid): si azzerano a ogni nuova partita
     flags: {},            // conseguenze permanenti delle scelte: flags['scena1.colazione'] = 'smoothie'
     checkpoint: 'start',  // ultimo punto di ripresa
   };
@@ -50,7 +52,14 @@ export function load() {
   } catch (e) {}
   return null;
 }
-export function restore(s) { Object.assign(state, fresh(), s); }
+export function restore(s) {
+  Object.assign(state, fresh(), s);
+  if (s.scale !== 100) { for (const k of Object.keys(state.vars)) state.vars[k] = Math.min(VAR_MAX, (state.vars[k] || 0) * 10); state.scale = 100; }
+}
+// punti di Approvazione online per una pubblicazione: da 2 a 20 in base alla qualità q (0–1)
+export const approvalPts = (q) => Math.max(2, Math.min(20, Math.round(20 * q)));
+// nuova conoscenza (Alice, Alberto, commessa, Matilde): +25 ciascuna, quattro conoscenze = barra piena
+export const RAPPORTI_CONOSCENZA = 25;
 export function clearSave() { try { localStorage.removeItem(KEY); } catch (e) {} }
 
 // Pronomi: g('disposta','disposto','neutra') -> sceglie in base all'identità indicata.

@@ -41,7 +41,7 @@ export const RIG = {
     bust: 0, hipX: 0.078, hipY: 0.86, knee: [0.066, 0.48], ankle: [0.062, 0.088],
     thighR: [0.068, 0.048], shinR: [0.049, 0.029], calf: 0.052,
     shoulder: [0.158, 1.35], armAng: 0.22, upper: 0.275, fore: 0.245, armR: [0.044, 0.034, 0.034, 0.023],
-    neck: [0.033, 1.38, 1.5], headY: 1.56,
+    neck: [0.045, 1.38, 1.6], headY: 1.56,
   },
 };
 function torsoRow(T, y) {

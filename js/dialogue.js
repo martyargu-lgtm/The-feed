@@ -6,21 +6,26 @@ import { Avatar3D, GIULIA } from './avatar3d.js';
 // Giulia 3D a mezzo busto su un livello trasparente sopra la stanza sfocata
 const PW = 816, PH = 1056;
 class GiuliaPortrait {
-  constructor(canvas) {
+  constructor(canvas, cfg = GIULIA) {
     this.r = new Renderer(canvas, { alpha: true, shadowSize: 1024 });
     this.r.shadowBox = { center: [0, 1.2, 0], size: 1 };
-    this.root = new Node(); this.avatar = new Avatar3D(GIULIA); this.root.add(this.avatar.root);
+    this.root = new Node(); this.avatar = new Avatar3D(cfg); this.root.add(this.avatar.root);
     this.avatar.root.rotation = [0, -0.22, 0];
     this.cam = new Camera(24); this.cam.position = [-0.04, 1.42, 2.6]; this.cam.target = [-0.02, 1.31, 0];
     this.resize = () => this.r.setSize(PW, PH, Math.max(0.6, Math.min(2, (window.devicePixelRatio || 1) * stageScale())));
     this.resize(); onResize(this.resize);
     this.alive = true; let last = performance.now();
-    const loop = (now) => { if (!this.alive) return; this.avatar.update(Math.min(0.05, (now - last) / 1000)); last = now; this.r.render(this.root, this.cam); requestAnimationFrame(loop); };
+    let seen = false;
+    const loop = (now) => {
+      if (!this.alive) return;
+      if (canvas.isConnected) seen = true; else if (seen) { this.dispose(); return; }   // tolta dallo schermo senza remove(): si libera comunque
+      this.avatar.update(Math.min(0.05, (now - last) / 1000)); last = now; this.r.render(this.root, this.cam); requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   }
   // 1 saluto, 2 mani giunte, 3 mano sul fianco + occhiolino (come Fig. 10–12)
-  pose(n) { this.avatar.setPose(null); this.avatar.setExpression({ wink: false }); }   // nei dialoghi Giulia resta ferma con le braccia lungo i fianchi (niente gesti: le maniche larghe non si incastrano)
-  dispose() { this.alive = false; }
+  pose(n) { this.avatar.setPose(n === 'hips' ? 'hips' : null); this.avatar.setExpression({ wink: false }); }   // nei dialoghi Giulia resta ferma con le braccia lungo i fianchi (niente gesti: le maniche larghe non si incastrano)
+  dispose() { this.alive = false; this.r.dispose(); }   // libera il contesto 3D (prima restava aperto: dopo molti dialoghi il browser spegneva la scena)
 }
 
 const SPEED = 32; // ms per lettera
@@ -41,17 +46,19 @@ export function typewriter(node, text) {
   return { promise: p, finish() { if (done) return; clearTimeout(timer); node.textContent = text; done = true; resolve(); }, get done() { return done; } };
 }
 
+// Personaggio a mezzo busto che parla (Giulia; nella Scena 2 anche l'esperta Laura, con la vignetta azzurra)
 export class GiuliaTalk {
-  constructor(ui) {
-    this.node = el(`<div class="dlg">
+  constructor(ui, { who = 'GIULIA', cfg = GIULIA, theme = '', angry = false } = {}) {
+    this.node = el(`<div class="dlg ${theme}">
       <div class="veil"></div>
       <canvas class="portrait"></canvas>
-      <div class="bubble"><div class="who">GIULIA</div><div class="txt"></div>
+      <div class="bubble"><div class="who">${who}</div><div class="txt"></div>
         <button class="next" aria-label="Avanti">${CHEVRON_R.replace('currentColor', '#fff')}</button></div>
     </div>`);
     ui.appendChild(this.node);
     this.portraitEl = this.node.querySelector('.portrait');
-    this.giulia = new GiuliaPortrait(this.portraitEl);
+    this.giulia = new GiuliaPortrait(this.portraitEl, cfg);
+    if (angry) { this.giulia.avatar.setAngry(true); this.giulia.avatar.root.rotation = [0, -0.1, 0]; }
     this.bubble = this.node.querySelector('.bubble');
     this.txt = this.node.querySelector('.txt');
     this.next = this.node.querySelector('.next');

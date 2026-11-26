@@ -4,6 +4,7 @@ import { stageScale } from './stage.js';
 
 const ICON_MOVE = '<svg width="150" height="150" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 8l-9 9M50 8l9 9M50 92l-9-9M50 92l9-9M8 50l9-9M8 50l9 9M92 50l-9-9M92 50l-9 9"/></svg>';
 const ICON_CAM = '<svg width="150" height="150" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M16 50a34 34 0 0 1 60-22M84 50a34 34 0 0 1-60 22"/><path d="M76 14v14H62M24 86V72h14" stroke-linejoin="round"/></svg>';
+export const ICON_JUMP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>';
 const ICON_HAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-5.5v-1a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-3.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1.2a6 6 0 0 1-4.6-2.2L4.6 16a1.6 1.6 0 0 1 2.4-2.1L8 15"/></svg>';
 
 export class Controls {
@@ -47,6 +48,12 @@ export class Controls {
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
   }
   show(on) { this.enabled = on; this.root.classList.toggle('hidden', !on); if (!on) { this.move.x = this.move.y = this.look.x = this.look.y = 0; } }
+  // etichette dei comandi (es. nella corsa: Ritmo, Direzione, SALTA); senza argomenti tornano quelle normali
+  setLabels(left = 'Muoviti', right = 'Telecamera', act = 'INTERAGISCI', icon = null) {
+    this.root.querySelector('.joy.left .cap').textContent = left;
+    this.root.querySelector('.joy.right .cap').textContent = right;
+    this.actBtn.innerHTML = `${icon || ICON_HAND}<span>${act}</span>`;
+  }
   setAct(on) { this.actBtn.classList.toggle('on', !!on); }
   read() {
     const k = this.keys, m = { ...this.move }, l = { ...this.look };

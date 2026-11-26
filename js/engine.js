@@ -5,8 +5,10 @@ import { STAGE_W, STAGE_H, onResize, stageScale } from './stage.js';
 export const canvas = document.getElementById('gl');
 export const renderer = new Renderer(canvas, { clear: '#faedea' });
 
+const LOW = location.search.includes('lowres');   // solo per i test automatici
+if (LOW) renderer.shadows = false;
 function resize(s = stageScale()) {
-  const pr = Math.max(0.6, Math.min((window.devicePixelRatio || 1) * s, 1.6));
+  const pr = LOW ? 0.3 : Math.max(0.6, Math.min((window.devicePixelRatio || 1) * s, 1.6));
   renderer.setSize(STAGE_W, STAGE_H, pr);
 }
 onResize(resize);

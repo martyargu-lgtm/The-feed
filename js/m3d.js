@@ -293,16 +293,28 @@ const SFS = `#version 300 es
 precision mediump float; out vec4 f; void main(){ f=vec4(1.0); }`;
 
 export class Renderer {
+  static live = new Set();   // contesti 3D aperti (per le prove: Renderer.live.size)
   constructor(canvas, { alpha = false, clear = '#faedea', shadowSize = 2048 } = {}) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha, premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2 non disponibile');
     this.gl = gl; this.canvas = canvas; this.alpha = alpha;
     this.clear = alpha ? [0, 0, 0, 0] : [...hexLin(clear).map(v => Math.pow(v, 1 / 2.2)), 1];
+    this.lights = { sky: hexLin('#ffffff').map(v => v * 0.62), ground: hexLin('#e9d2c9').map(v => v * 0.5), key: norm([0.45, 0.85, 0.6]), keyCol: [0.62, 0.6, 0.57], fill: norm([-0.7, 0.3, 0.6]), fillCol: [0.1, 0.09, 0.1], wrap: 0.35 };
+    this.shadowSize = shadowSize;
+    this.shadowBox = { center: [0, 1, 0], size: 2.5 }; this.shadows = true;
+    this.initGL();
+    // se il browser spegne il contesto 3D (troppi contesti aperti, scheda in secondo piano…) lo si ricrea da capo
+    this.lost = false; this.disposed = false;
+    canvas.addEventListener('webglcontextlost', (e) => { if (this.disposed) return; e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { if (this.disposed) return; this.initGL(); this.lost = false; });
+    Renderer.live.add(this);
+  }
+  // risorse della GPU (programmi, ombre, texture neutra); le geometrie e le texture si ricaricano da sole al primo disegno
+  initGL() {
+    const gl = this.gl, shadowSize = this.shadowSize;
     this.prog = this.program(VS, FS); this.sprog = this.program(SVS, SFS);
     this.bufs = new Map(); this.texs = new Map();
-    this.lights = { sky: hexLin('#ffffff').map(v => v * 0.62), ground: hexLin('#e9d2c9').map(v => v * 0.5), key: norm([0.45, 0.85, 0.6]), keyCol: [0.62, 0.6, 0.57], fill: norm([-0.7, 0.3, 0.6]), fillCol: [0.1, 0.09, 0.1], wrap: 0.35 };
     // ombre
-    this.shadowSize = shadowSize;
     this.shadowTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowSize, shadowSize);
@@ -313,7 +325,6 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.shadowBox = { center: [0, 1, 0], size: 2.5 }; this.shadows = true;
     // texture neutra 1×1: evita che un'unità senza texture blocchi i disegni
     this.white = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.white);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
@@ -370,7 +381,13 @@ export class Renderer {
     const walk = (n) => { if (!n.visible) return; if (n.mesh) list.push(n); n.children.forEach(walk); };
     root.update(); walk(root); return list;
   }
+  // libera subito il contesto 3D (il browser ne tiene attivi pochi: oltre il limite spegne i più vecchi, scena principale compresa)
+  dispose() {
+    if (this.disposed) return; this.disposed = true; Renderer.live.delete(this);
+    try { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {}
+  }
   render(root, cam) {
+    if (this.disposed || this.lost || this.gl.isContextLost()) return;
     const gl = this.gl, list = this.collect(root);
     // ---- passaggio ombre ----
     const L = this.lights, sb = this.shadowBox;

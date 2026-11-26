@@ -4,7 +4,9 @@ import { Node, mesh, mat, sphere, sphereCap, lathe, rings, tube, torus, rbox, cy
 import { RIG, joints } from './body.js';
 import { getGeo } from './geoclient.js';
 import { loadMesh, loadImage } from './meshAsset.js';
-import { MJ, MPROFILE, MHEAD, MEYE, MALE_EYES } from './meshyRig.js';
+import { MJ as MJ0, MPROFILE, MHEAD, MEYE, MALE_EYES } from './meshyRig.js';
+import { NPC_RIGS } from './npcRigs.js';
+import { PRESETS } from './presets.js';
 
 // ---------- personaggi dai modelli di riferimento (OBJ Meshy convertiti) ----------
 const MODELS = 'assets/models/';
@@ -17,15 +19,109 @@ function meshyGeo(file, prep) {   // una Geometry per file, condivisa tra gli av
   }));
   return geoCache.get(file);
 }
-let giuliaTex = null;
-// acconciature (tutte valide per entrambe le basi), dai busti di riferimento
-const HAIR_FILE = { hf1: 'hair3_curls', hf2: 'hair3_bob', hf3: 'hair3_bun', hf4: 'hair3_bunneat', hf5: 'hair3_braids', hf6: 'hair3_straight',
-  hm1: 'hair3_mstraight', hm2: 'hair3_mstraight_short', hm3: 'hair3_mcurly', hm4: 'hair3_mcurly_short', hm5: 'hair3_mstraight_buzz', hm6: 'hair3_mcurly_buzz' };
-let hairRamp = null;   // rampa di luminosità: radici e solchi scuri, punte chiare (u della mesh)
-function hairMat(hex) {
-  if (!hairRamp) { hairRamp = document.createElement('canvas'); hairRamp.width = 256; hairRamp.height = 4; const g = hairRamp.getContext('2d');
-    for (let i = 0; i < 256; i++) { const v = Math.round(255 * Math.pow(i / 255, 1 / 2.2)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i, 0, 1, 4); } }
-  return mat(mixHex(hex, '#ffffff', 0.08), { map: hairRamp, rough: 0.45, spec: 0.3, shin: 40, double: true });
+const texCache = new Map();   // texture dei personaggi dai modelli di riferimento (Giulia e personaggi secondari)
+function modelTex(name) { if (!texCache.has(name)) texCache.set(name, loadImage(MODELS + name + '_tex.jpg')); return texCache.get(name); }
+// ---------- avatar giocabili (6 personaggi già impostati): texture con pelle e occhi ricolorati ----------
+const presetImgs = new Map();
+function presetSources(id) {
+  if (!presetImgs.has(id)) presetImgs.set(id, Promise.all([loadImage(MODELS + id + '_tex.jpg'), loadImage(MODELS + id + '_mask.png')]).then(([im, mk]) => {
+    const W = im.width, cv = document.createElement('canvas'); cv.width = cv.height = W;
+    const g = cv.getContext('2d'); g.drawImage(im, 0, 0); const base = g.getImageData(0, 0, W, W);
+    g.clearRect(0, 0, W, W); g.drawImage(mk, 0, 0, W, W); const mask = g.getImageData(0, 0, W, W);
+    return { W, base, mask };
+  }));
+  return presetImgs.get(id);
+}
+const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+// colore della pelle scelto (null = quello originale del personaggio)
+export function presetSkin(c) { return c.skin == null ? PRESETS[c.preset].skinRef : skinColor(c); }
+export async function paintPreset(cv, c) {
+  const { W, base, mask } = await presetSources(c.preset), P = PRESETS[c.preset];
+  if (cv.width !== W) { cv.width = cv.height = W; }
+  const g = cv.getContext('2d'), out = g.createImageData(W, W), o = out.data, b = base.data, m = mask.data;
+  const ref = rgbOf(P.skinRef), tgt = rgbOf(presetSkin(c)), k = [tgt[0] / ref[0], tgt[1] / ref[1], tgt[2] / ref[2]];
+  const eye = c.eyes == null ? null : rgbOf(eyeColor(c)), recol = c.skin != null;
+  for (let i = 0; i < o.length; i += 4) {
+    let r = b[i], gg = b[i + 1], bb = b[i + 2];
+    const sw = m[i] / 255, iw = m[i + 1] / 255;
+    if (recol && sw > 0) { r += (Math.min(255, r * k[0]) - r) * sw; gg += (Math.min(255, gg * k[1]) - gg) * sw; bb += (Math.min(255, bb * k[2]) - bb) * sw; }
+    if (eye && iw > 0) { const l = 0.5 + 0.75 * (r * 0.3 + gg * 0.59 + bb * 0.11) / 255; r += (Math.min(255, eye[0] * l) - r) * iw; gg += (Math.min(255, eye[1] * l) - gg) * iw; bb += (Math.min(255, eye[2] * l) - bb) * iw; }   // iride: colore scelto, con le sfumature originali
+    o[i] = r; o[i + 1] = gg; o[i + 2] = bb; o[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0); cv._ver = (cv._ver || 0) + 1;
+}
+// palpebre chiuse degli avatar giocabili: trova gli occhi dipinti sulla texture e copre ciascuno con un pezzo del viso color pelle
+const LID_UP = { p6: 2.5 };   // ciglia superiori dipinte più in alto
+function buildPresetLids(g, src, pre, lidMat, sampleSkin = false, id = '') {
+  const { W, base, mask } = src, P = g.pos, UV = g.uv, n = P.length / 3, fy = pre.eye.y;
+  const px = (i) => { const u = UV[i * 2], v = UV[i * 2 + 1]; const x = Math.min(W - 1, Math.max(0, Math.round(u * (W - 1)))), y = Math.min(W - 1, Math.max(0, Math.round((1 - v) * (W - 1)))); return (y * W + x) * 4; };
+  const out = [], ink = mat('#2a1d18', { rough: 0.6, offset: -5 });
+  // centro e raggio dell'iride (maschera G) su ciascun lato; la palpebra copre bianco, iride e ciglia dipinte
+  const K = window.__lidK || [1.95, 1.75, 2.3, -0.4];   // semiasse x, semiasse sopra, semiasse sotto, spostamento (× raggio dell'iride)
+  for (const sx of [-1, 1]) {
+    const iris = [];
+    for (let i = 0; i < n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (z < 0.02 || Math.abs(y - fy) > 0.06 || x * sx > 0.11 || x * sx < 0.008) continue;
+      if (mask.data[px(i) + 1] > 110) iris.push(i);
+    }
+    if (iris.length < 3) continue;
+    let cx = 0, cy = 0, cz = 0; for (const i of iris) { cx += P[i * 3]; cy += P[i * 3 + 1]; cz += P[i * 3 + 2]; } cx /= iris.length; cy /= iris.length; cz /= iris.length;
+    const ds = iris.map(i => Math.hypot(P[i * 3] - cx, P[i * 3 + 1] - cy)).sort((p, q) => p - q), r = Math.max(0.012, ds[Math.floor(ds.length * 0.8)]);
+    const ex = cx, ey0 = cy - r * 0.35, a = r * K[0], bU = r * (LID_UP[id] || K[1]), bD = r * K[2], ey = cy + r * K[3], a0 = r * 1.55, b0 = r * 0.8;
+    if (sampleSkin && out.length === 0) {   // colore originale: la pelle subito sotto l'occhio (stessa sfumatura della texture)
+      let r0 = 0, g0 = 0, b0 = 0, m = 0;
+      for (let i = 0; i < n; i++) { const dx = (P[i * 3] - ex) / a, dy = (P[i * 3 + 1] - (ey - bD * 1.5)) / (bD * 0.4); if (dx * dx + dy * dy <= 1 && P[i * 3 + 2] > cz - 0.03) { const k = px(i); if (mask.data[k] > 128) { r0 += base.data[k]; g0 += base.data[k + 1]; b0 += base.data[k + 2]; m++; } } }
+      if (m > 2) { const hx = '#' + [r0, g0, b0].map(v => Math.round(v / m).toString(16).padStart(2, '0')).join(''); lidMat.color = hexLin(hx); lidMat.hex = hx; }
+    }
+    const inside = (i) => { const dx = (P[i * 3] - ex) / a, dy = (P[i * 3 + 1] - ey) / (P[i * 3 + 1] > ey ? bU : bD); return dx * dx + dy * dy <= 1 && P[i * 3 + 2] > cz - 0.03; };
+    const tris = [];
+    for (let t = 0; t < g.idx.length; t += 3) { const A = g.idx[t], B2 = g.idx[t + 1], C = g.idx[t + 2]; if ((inside(A) + inside(B2) + inside(C)) >= 2) tris.push(A, B2, C); }
+    if (!tris.length) continue;
+    const map = new Map(), pos = [], nrm = [], idx = [];
+    for (const v of tris) {
+      if (!map.has(v)) { map.set(v, pos.length / 3); const o = 0.0012; pos.push(P[v * 3] + g.nrm[v * 3] * o, P[v * 3 + 1] + g.nrm[v * 3 + 1] * o, P[v * 3 + 2] + g.nrm[v * 3 + 2] * o); nrm.push(g.nrm[v * 3], g.nrm[v * 3 + 1], g.nrm[v * 3 + 2]); }
+      idx.push(map.get(v));
+    }
+    const node = new Node(); node.add(mesh(new Geometry(pos, nrm, null, idx), lidMat, false));
+    node.irisC = [cx, cy, cz]; node.irisR = r;   // centro e raggio dell'iride (per le zone del contorno occhi nella skincare)
+    // linea delle ciglia: arco basso, appoggiato sulla superficie del viso
+    const zAt = (x, y) => { let best = 1e9, z = 0; for (let k = 0; k < pos.length; k += 3) { const d = (pos[k] - x) ** 2 + (pos[k + 1] - y) ** 2; if (d < best) { best = d; z = pos[k + 2]; } } return z; };
+    const pts = []; for (let i = 0; i <= 12; i++) { const t = -1 + 2 * i / 12, x = ex + t * a0 * 0.95, y = ey0 - b0 * 0.15 - (1 - t * t) * b0 * 0.35; pts.push([x, y, zAt(x, y) + 0.0022]); }
+    node.add(mesh(tube(pts, Math.max(0.0012, b0 * 0.09), 6, 24), ink, false));
+    out.push(node);
+  }
+  return out;
+}
+const faceTriCache = new Map();
+function presetFaceTris(id) { if (!faceTriCache.has(id)) faceTriCache.set(id, fetch(MODELS + id + '_face.json').then(r => r.json())); return faceTriCache.get(id); }
+
+// occhi di Giulia ricavati dal modello: vertici della testa con texel bianchi (sclera) → centro e misure di ogni occhio
+let giuliaEyesP = null;
+function giuliaEyes(geo, img) {
+  if (giuliaEyesP) return giuliaEyesP;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const g2 = cv.getContext('2d'); g2.drawImage(img, 0, 0, 512, 512);
+  const px = g2.getImageData(0, 0, 512, 512).data;
+  const at = (u, v) => { const x = Math.max(0, Math.min(511, Math.round(u * 511))), y = Math.max(0, Math.min(511, Math.round((1 - v) * 511))), o = (y * 512 + x) * 4; return [px[o], px[o + 1], px[o + 2]]; };
+  const P = geo.pos, U = geo.uv, side = { '-1': [], '1': [] }, skin = [];
+  for (let i = 0; i < P.length / 3; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    if (y < 1.38 || y > 1.56 || z < 0.0 || Math.abs(x) > 0.11) continue;
+    const [r, gg, b] = at(U[i * 2], U[i * 2 + 1]);
+    if (r > 225 && gg > 225 && b > 225) side[x < 0 ? '-1' : '1'].push([x, y, z]);
+    else if (r > 200 && gg > 120 && gg < 200 && b < 190 && b > 90) skin.push([r, gg, b]);
+  }
+  const out = {};
+  for (const k of ['-1', '1']) {
+    const L = side[k]; if (L.length < 3) return (giuliaEyesP = null);
+    const mn = [0, 1, 2].map(j => Math.min(...L.map(p => p[j]))), mx = [0, 1, 2].map(j => Math.max(...L.map(p => p[j])));
+    out[k] = { c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, mx[2]], w: mx[0] - mn[0], h: mx[1] - mn[1] };
+  }
+  skin.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const m = skin[skin.length >> 1] || [240, 170, 150];
+  out.skin = '#' + m.map(v => v.toString(16).padStart(2, '0')).join('');
+  return (giuliaEyesP = out);
 }
 // UV del viso del manichino: proiezione frontale della testa su una texture di trucco (labbra, guance)
 const FACE_UV = { x0: -0.16, x1: 0.16, y0: 1.33, y1: 1.65 };
@@ -38,7 +134,31 @@ function faceUV(m) {
   }
   return uv;
 }
-function drawMeshyFace(cv, { skin, lips, blush, brow, browW = 1 }) {
+// stessa proiezione frontale per altre teste (busti maschili): solo la parte davanti riceve la texture
+const MALE_FACE_UV = { x0: -0.14, x1: 0.14, y0: 1.26, y1: 1.58 };
+function frontUV(m, R, zMin) {
+  const uv = new Float32Array(m.nv * 2);
+  for (let i = 0; i < m.nv; i++) {
+    const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
+    if (z > zMin && y > R.y0) { uv[i * 2] = (x - R.x0) / (R.x1 - R.x0); uv[i * 2 + 1] = (y - R.y0) / (R.y1 - R.y0); }
+    else { uv[i * 2] = 0.01; uv[i * 2 + 1] = 0.01; }
+  }
+  return uv;
+}
+// palpebra chiusa: guscio color pelle sopra il bulbo + linea delle ciglia a mezzaluna (‿), nascosto finché gli occhi sono aperti
+function closedLid(eye, r, skinHex, sx) {
+  const n = new Node(); n.visible = false; n.hl = eye.children[1]; eye.add(n);   // hl: riflesso dell'occhio, nascosto a occhi chiusi
+  n.add(mesh(sphere(24, 16), mat(skinHex, { rough: 0.65, sss: 1 }), false).sc(r * 1.13));
+  const R = r * 1.15, pts = [];
+  for (let i = 0; i <= 14; i++) { const t = -1 + 2 * i / 14, a = t * 1.05, b = -0.08 - 0.2 * (1 - t * t); pts.push([Math.sin(a) * Math.cos(b) * R, Math.sin(b) * R, Math.cos(a) * Math.cos(b) * R]); }
+  n.add(mesh(tube(pts, r * 0.07, 8, 30), mat('#2a1d18', { rough: 0.6 }), false));
+  for (let k = 0; k < 3; k++) { const t = sx > 0 ? 0.35 + k * 0.25 : -0.35 - k * 0.25, a = t * 1.05, b = -0.08 - 0.2 * (1 - t * t);
+    const p0 = [Math.sin(a) * Math.cos(b) * R, Math.sin(b) * R, Math.cos(a) * Math.cos(b) * R];
+    n.add(mesh(tube([p0, [p0[0] * 1.05, p0[1] - r * 0.2, p0[2] * 1.08]], (q) => r * 0.035 * (1 - q), 6, 6), mat('#2a1d18', { rough: 0.6 }), false)); }
+  return n;
+}
+export { FACE_UV, MALE_FACE_UV };
+function drawMeshyFace(cv, { skin, lips, blush, brow }) {
   const W = cv.width, H = cv.height, g = cv.getContext('2d');
   const X = (x) => (x - FACE_UV.x0) / (FACE_UV.x1 - FACE_UV.x0) * W, Yp = (y) => (1 - (y - FACE_UV.y0) / (FACE_UV.y1 - FACE_UV.y0)) * H, S = W / (FACE_UV.x1 - FACE_UV.x0);
   g.fillStyle = skin; g.fillRect(0, 0, W, H);
@@ -49,7 +169,7 @@ function drawMeshyFace(cv, { skin, lips, blush, brow, browW = 1 }) {
   g.beginPath(); g.ellipse(X(0), Yp(1.389), 0.024 * S, 0.0055 * S, 0, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.ellipse(X(0), Yp(1.381), 0.02 * S, 0.0065 * S, 0, 0, Math.PI * 2); g.fill();
   g.restore();
-  g.save(); g.strokeStyle = brow; g.globalAlpha = 0.55; g.lineCap = 'round'; g.lineWidth = 0.004 * S * browW; g.filter = `blur(${Math.round(W / 400)}px)`;
+  g.save(); g.strokeStyle = brow; g.globalAlpha = 0.55; g.lineCap = 'round'; g.lineWidth = 0.004 * S; g.filter = `blur(${Math.round(W / 400)}px)`;
   for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(X(sx * 0.03), Yp(1.507)); g.quadraticCurveTo(X(sx * 0.065), Yp(1.522), X(sx * 0.098), Yp(1.506)); g.stroke(); }
   g.restore();
 }
@@ -438,6 +558,16 @@ const POSES = { // [spalla x, spalla z, gomito x, gomito z] per braccio destro (
   wave: { r: [-0.25, -0.55, -0.35, -2.15], l: [0, 0, -0.1, 0] },
   hands: { r: [-0.55, 0.3, -1.55, 0.3], l: [-0.55, -0.3, -1.55, -0.3] },
   hip: { r: [0, 0, -0.1, 0], l: [0.15, 0.78, -0.25, -1.95] },
+  hips: { r: [0.12, -0.62, -0.3, 1.75], l: [0.12, 0.62, -0.3, -1.75] },   // mani sui fianchi (Giulia arrabbiata)
+  phone: { r: [-0.22, 0.12, -1.62, 0.32], l: [0, 0, -0.08, 0] },          // telefono in mano davanti al petto
+  phone2: { r: [-0.22, 0.12, -1.62, 0.32], l: [-0.2, -0.1, -1.45, -0.35] }, // telefono con due mani
+  hold: { r: [-0.3, 0.12, -1.2, 0.2], l: [-0.1, 0, -0.3, 0] },            // mano sul tavolo (seduta)
+  eat: { r: [-0.55, 0.3, -2.3, 0.35], l: [-0.1, 0, -0.3, 0] },            // mano alla bocca (mangiare / bere)
+  table: { r: [-0.45, 0.08, -0.95, 0.1], l: [-0.45, -0.08, -0.95, -0.1] }, // braccia appoggiate al tavolino
+  tray: { r: [-0.15, 0.05, -1.35, 0.1], l: [-0.15, -0.05, -1.35, -0.1] },   // vassoio (cameriera)
+  write: { r: [-0.3, 0.12, -1.5, 0.25], l: [-0.25, -0.1, -1.4, -0.3] },     // taccuino (cameriera)
+  sideDown: { r: [0, -0.1, -0.05, 0], l: [0, 0.1, -0.05, 0] },            // seduti: braccia lungo i fianchi (un po' staccate dalle cosce)
+  point: { r: [-0.95, -0.35, -0.15, 0], l: [0, 0, -0.08, 0] },             // indica davanti a sé, verso il basso (Alberto e la panchina)
 };
 
 export class Avatar3D {
@@ -448,7 +578,21 @@ export class Avatar3D {
     this.faceCv = document.createElement('canvas'); this.faceCv.width = faceRes; this.faceCv.height = faceRes / 2;
     this.build();
   }
-  set(cfg) { this.cfg = { ...cfg }; this.build(); }
+  set(cfg) {
+    const same = cfg.preset && this.cfg.preset === cfg.preset && this.presetCv;
+    this.cfg = { ...cfg };
+    if (same) {   // solo colori: si ridipinge la texture (al massimo una volta alla volta, con l'ultimo colore scelto)
+      this.recolorLids();
+      if (this.painting) { this.paintAgain = true; return; }
+      this.painting = true;
+      const run = () => paintPreset(this.presetCv, this.cfg).then(() => { if (this.paintAgain) { this.paintAgain = false; requestAnimationFrame(run); } else this.painting = false; });
+      requestAnimationFrame(run); return;
+    }
+    this.build();
+  }
+  // altezza del centro del volto (inquadrature del viso, ritratti)
+  faceY() { const P = this.cfg.preset && PRESETS[this.cfg.preset]; return P ? P.faceY : (this.cfg.base === 'M' ? 1.6 : 1.47); }
+  recolorLids() { if (this.lidMat) { const h = presetSkin(this.cfg); this.lidMat.color = hexLin(h); this.lidMat.hex = h; } }
   setPose(p) { this.pose = p; }
   setExpression(e) { this.expr = { ...this.expr, ...e }; }
   paint() {
@@ -490,8 +634,8 @@ export class Avatar3D {
     this.blinkT = 2 + Math.random() * 3; this.blink = 0;
   }
   build() {
-    if (this.cfg.base !== 'M') return this.buildMeshy();
-    this.headAttach = null;
+    if (this.cfg.preset || this.cfg.base !== 'M') return this.buildMeshy();
+    this.headAttach = null; this.closedLids = []; this.faceInfoData = null;
     const c = this.cfg, F = c.base !== 'M', key = F ? 'F' : 'M', B = BODY[key], R = RIG[key], J = joints(R);
     this.root.clear();
     const skinHex = skinColor(c), skin = mat(skinHex, { rough: 0.65, sss: 1 });
@@ -506,7 +650,7 @@ export class Avatar3D {
     for (const [s, sx] of [['L', -1], ['R', 1]]) {
       const hip = bone(torsoB, J['hip' + s], J['hip' + s]);
       const knee = bone(hip, sub(J['knee' + s], J['hip' + s]), J['knee' + s]);
-      this.legs.push({ hip, knee, sx });
+      this.legs.push({ hip, knee, sx, ank: sub(J['ankle' + s], J['knee' + s]) });
     }
     for (const [s, sx] of [['L', -1], ['R', 1]]) {
       const sh = bone(torsoB, J['sh' + s], J['sh' + s]);
@@ -524,24 +668,30 @@ export class Avatar3D {
     this.want('body', '', skin);
     this.want('hands', '', skin);
     // testa
-    const HS = 1.1; const head = new Node().at(0, B.head.y + 0.014, 0).sc(HS, HS, HS); body.add(head); this.head = head;   // testa più grande, proporzioni stile Mii
+    const HS = 1.1; const head = new Node().at(0, B.head.y + 0.014, 0).sc(HS, HS, HS); body.add(head); this.head = head; this.headRest = head.position.slice();   // testa più grande, proporzioni stile Mii
     const shape = new Node().sc(B.head.a, B.head.b, B.head.c); head.add(shape);
     if (!F) {
-      // testa maschile: lo stesso viso del personaggio femminile (manichino di riferimento), con trucco e sopracciglia da ragazzo
-      const mh = new Node().at(0, (1.615 - 1.48 - (B.head.y + 0.014)) / HS, 0.012 / HS).sc(1.04 / HS, 1.04 / HS, 1.04 / HS); head.add(mh);
-      const addH = (file, m, prep) => { const p = meshyGeo(file, prep).then(g => { if (this.token === token) mh.add(mesh(g, m)); }); waits.push(p); };
+      // testa maschile dai busti di riferimento: viso e capelli insieme, nello spazio della testa del manichino
+      const bust = c.hairStyle === 'hm3' ? 'mcurly' : 'mstraight';
+      const mh = new Node().at(0, (1.615 - 1.48 - (B.head.y + 0.014)) / HS, 0.02 / HS).sc(1 / HS, 1 / HS, 1 / HS); head.add(mh);
+      const addH = (file, m) => { const p = meshyGeo(file).then(g => { if (this.token === token) mh.add(mesh(g, m)); }); waits.push(p); };
+      // volto dipingibile (skincare): proiezione frontale sulla pelle del busto
       if (!this.faceTex) { this.faceTex = document.createElement('canvas'); this.faceTex.width = this.faceTex.height = 512; }
-      const hc = c.hairStyle ? hairColorOf(c) : '#6b4a35';
-      drawMeshyFace(this.faceTex, { skin: skinHex, lips: mixHex(skinHex, '#b5605f', 0.3), blush: 0.15, brow: mixHex(hc, '#2a1a12', 0.55), browW: 1.6 });
-      addH('head_skin.bin', mat('#ffffff', { map: this.faceTex, rough: 0.62, sss: 1 }), faceUV);
-      if (HAIR_FILE[c.hairStyle]) addH(HAIR_FILE[c.hairStyle] + '.bin', hairMat(hairColorOf(c)));
+      const fx = this.faceTex.getContext('2d'); fx.fillStyle = skinHex; fx.fillRect(0, 0, 512, 512); this.faceTex._ver = (this.faceTex._ver || 0) + 1;
+      this.faceMat = mat('#ffffff', { map: this.faceTex, rough: 0.62, sss: 1, double: true });
+      const MR = MALE_FACE_UV;
+      this.faceInfoData = { region: MR, off: [0, 0.135, 0.02], file: 'mhead_' + bust + '_skin.bin', eye: { x: MALE_EYES[bust].x, y: MALE_EYES[bust].y } };
+      const pm = meshyGeo('mhead_' + bust + '_skin.bin', (m) => frontUV(m, MR, -0.03)).then(g => { if (this.token === token) mh.add(mesh(g, this.faceMat)); }); waits.push(pm);
+      addH('mhead_' + bust + '_hair.bin', mat(c.hairStyle ? hairColorOf(c) : skinHex, { rough: 0.55, spec: 0.22, shin: 25, double: true }));
       if (!this.eyeCv) { this.eyeCv = document.createElement('canvas'); this.eyeCv.width = 512; this.eyeCv.height = 256; }
       drawEyeball(this.eyeCv, eyeColor(c));
       const eyeMat = mat('#ffffff', { map: this.eyeCv, rough: 0.25, spec: 0.6, shin: 90 });
       for (const sx of [-1, 1]) {
-        const e = new Node().at(sx * MEYE.x, MEYE.y, MEYE.z); e.rotation = [0, sx * 0.12, 0]; mh.add(e);
-        e.add(mesh(sphere(32, 24, null, Math.PI), eyeMat).sc(MEYE.r));
-        e.add(mesh(sphere(10, 8), mat('#ffffff', { unlit: true }), false).at(MEYE.r * 0.3, MEYE.r * 0.25, MEYE.r * 0.95).sc(MEYE.r * 0.12));
+        const E = MALE_EYES[bust], r = 0.023;
+        const e = new Node().at(sx * E.x, E.y, E.z - r * 0.85); e.rotation = [0, sx * 0.1, 0]; mh.add(e);
+        e.add(mesh(sphere(32, 24, null, Math.PI), eyeMat).sc(r));
+        e.add(mesh(sphere(10, 8), mat('#ffffff', { unlit: true }), false).at(r * 0.3, r * 0.25, r * 0.95).sc(r * 0.12));
+        this.closedLids.push(closedLid(e, r, skinHex, sx));
       }
       this.lids = null;
       if (c.glasses) { const gs = new Node().at(...MHEAD.c).sc(MHEAD.a, MHEAD.b, MHEAD.cz); mh.add(gs); gs.add(this.glasses(c.glasses, { y: -0.06, z: 0.98, x: 0.37 })); }
@@ -564,8 +714,8 @@ export class Avatar3D {
   }
   // personaggio femminile e Giulia: corpi dai modelli di riferimento, con lo stesso scheletro e le stesse pose
   buildMeshy() {
-    const c = this.cfg, isG = c.model === 'giulia';
-    this.root.clear(); this.lids = null;
+    const c = this.cfg, isG = c.model === 'giulia', pre = c.preset && PRESETS[c.preset], npc = NPC_RIGS[c.model] || pre?.joints, MJ = npc || MJ0;
+    this.root.clear(); this.lids = null; this.closedLids = []; this.faceInfoData = null; this.props = []; this.angryNode = null; this.presetCv = null; this.lidMat = null;
     const token = this.token = (this.token || 0) + 1, waits = [];
     const body = new Node(); this.body = body; this.root.add(body);
     const rig = new Node(); this.rig = rig;
@@ -576,7 +726,7 @@ export class Avatar3D {
     for (const [s, sx] of [['L', -1], ['R', 1]]) {
       const hip = bone(torsoB, MJ['hip' + s], MJ['hip' + s]);
       const knee = bone(hip, sub(MJ['knee' + s], MJ['hip' + s]), MJ['knee' + s]);
-      this.legs.push({ hip, knee, sx });
+      this.legs.push({ hip, knee, sx, ank: sub(MJ['ankle' + s], MJ['knee' + s]) });
     }
     for (const [s, sx] of [['L', -1], ['R', 1]]) {
       const sh = bone(torsoB, MJ['sh' + s], MJ['sh' + s]);
@@ -595,14 +745,43 @@ export class Avatar3D {
     const headAttach = new Node(); headAttach.matrix = new Float32Array(16); headAttach.matrix[0] = headAttach.matrix[5] = headAttach.matrix[10] = headAttach.matrix[15] = 1;
     body.add(headAttach); this.headAttach = headAttach;
     if (isG) {
-      if (!giuliaTex) giuliaTex = loadImage(MODELS + 'giulia_tex.jpg');
-      waits.push(giuliaTex.then(im => add('giulia_rig.bin', mat('#ffffff', { map: im, rough: 0.6, sss: 0.4 }))));
+      waits.push(modelTex('giulia').then(im => add('giulia_rig.bin', mat('#ffffff', { map: im, rough: 0.6, sss: 0.4 })).then(() => { this.texImg = im; })));
+    } else if (pre) {
+      // avatar giocabile: texture ricolorata (pelle, occhi) + strato trasparente sul viso per gli effetti della skincare
+      const id = c.preset, cv = this.presetCv = document.createElement('canvas'); cv.width = cv.height = 4;
+      const bodyMat = mat('#ffffff', { map: cv, rough: 0.62, sss: 0.35 });
+      if (!this.faceTex) { this.faceTex = document.createElement('canvas'); this.faceTex.width = this.faceTex.height = 512; }
+      this.faceTex.getContext('2d').clearRect(0, 0, 512, 512); this.faceTex._ver = (this.faceTex._ver || 0) + 1;
+      this.faceMat = mat('#ffffff', { map: this.faceTex, rough: 0.62, opacity: 0.999, offset: -2 });
+      const R = pre.region;
+      this.faceInfoData = { region: R, off: [0, 0, 0], file: id + '_rig.bin', eye: { x: pre.eye.x, y: pre.eye.y } };
+      waits.push(paintPreset(cv, c).then(() => add(id + '_rig.bin', bodyMat)).then(async () => {
+        const [g, tris] = await Promise.all([meshyGeo(id + '_rig.bin'), presetFaceTris(id)]);
+        if (this.token !== token) return;
+        const uv = new Float32Array(g.pos.length / 3 * 2);
+        for (let i = 0; i < uv.length / 2; i++) { uv[i * 2] = (g.pos[i * 3] - R.x0) / (R.x1 - R.x0); uv[i * 2 + 1] = (g.pos[i * 3 + 1] - R.y0) / (R.y1 - R.y0); }
+        const idx = new Uint32Array(tris.length * 3); tris.forEach((t, k) => { idx[k * 3] = g.idx[t * 3]; idx[k * 3 + 1] = g.idx[t * 3 + 1]; idx[k * 3 + 2] = g.idx[t * 3 + 2]; });
+        const fg = new Geometry(g.pos, g.nrm, uv, idx); fg.joints = g.joints; fg.weights = g.weights;
+        const n = this.skinned(fg, this.faceMat); n.mesh.castShadow = false;
+      }));
+      // palpebre chiuse (occhi chiusi durante la skincare): una "pelle" ricavata dal viso stesso sopra ciascun occhio dipinto
+      // (gli occhi si trovano sulla texture: iride nella maschera, bianco dell'occhio intorno), con la linea delle ciglia
+      this.lidMat = mat(presetSkin(c), { rough: 0.65, sss: 0.4, offset: -4 });
+      waits.push(Promise.all([meshyGeo(id + '_rig.bin'), presetSources(id)]).then(([g, src]) => {
+        if (this.token !== token) return;
+        for (const L of buildPresetLids(g, src, pre, this.lidMat, c.skin == null, id)) { L.visible = false; headAttach.add(L); this.closedLids.push(L); }
+      }));
+    } else if (npc) {
+      waits.push(modelTex(c.model).then(im => add(c.model + '_rig.bin', mat('#ffffff', { map: im, rough: 0.62, sss: 0.35 }))));
     } else {
       const skinHex = skinColor(c);
       if (!this.faceTex) { this.faceTex = document.createElement('canvas'); this.faceTex.width = this.faceTex.height = 512; }
       const hc = c.hairStyle ? hairColorOf(c) : '#6b4a35';
       drawMeshyFace(this.faceTex, { skin: skinHex, lips: mixHex(skinHex, '#c45a62', 0.55), blush: c.blush ?? 0.5, brow: mixHex(hc, '#3a2418', 0.4) });
-      add('body_rig.bin', mat('#ffffff', { map: this.faceTex, rough: 0.62, sss: 1 }), faceUV);
+      this.faceTex._ver = (this.faceTex._ver || 0) + 1;
+      this.faceMat = mat('#ffffff', { map: this.faceTex, rough: 0.62, sss: 1 });
+      this.faceInfoData = { region: FACE_UV, off: [0, 0, 0], file: 'body_rig.bin', eye: { x: MEYE.x, y: MEYE.y } };
+      add('body_rig.bin', this.faceMat, faceUV);
       // occhi nelle orbite del modello
       if (!this.eyeCv) { this.eyeCv = document.createElement('canvas'); this.eyeCv.width = 512; this.eyeCv.height = 256; }
       drawEyeball(this.eyeCv, eyeColor(c));
@@ -611,9 +790,12 @@ export class Avatar3D {
         const e = new Node().at(sx * MEYE.x, MEYE.y, MEYE.z); e.rotation = [0, sx * 0.12, 0]; headAttach.add(e);
         e.add(mesh(sphere(32, 24, null, Math.PI), eyeMat).sc(MEYE.r));
         e.add(mesh(sphere(10, 8), mat('#ffffff', { unlit: true }), false).at(MEYE.r * 0.3, MEYE.r * 0.25, MEYE.r * 0.95).sc(MEYE.r * 0.12));
+        this.closedLids.push(closedLid(e, MEYE.r, skinHex, sx));
       }
       const shape = new Node().at(...MHEAD.c).sc(MHEAD.a, MHEAD.b, MHEAD.cz); headAttach.add(shape);
-      if (HAIR_FILE[c.hairStyle]) add(HAIR_FILE[c.hairStyle] + '.bin', hairMat(hairColorOf(c)));
+      // acconciature dai busti di riferimento (capelli + cuoio capelluto già adattati alla testa del manichino)
+      const HAIR_FILE = { hf1: 'hair_curls', hf2: 'hair_bob', hf3: 'hair_bun', hf4: 'hair_bunneat', hf5: 'hair_braids', hf6: 'hair_straight' };
+      if (HAIR_FILE[c.hairStyle]) add(HAIR_FILE[c.hairStyle] + '.bin', mat(hairColorOf(c), { rough: 0.55, spec: 0.22, shin: 25, double: true }));
       if (c.glasses) shape.add(this.glasses(c.glasses, { y: -0.06, z: 0.98, x: 0.37 }));
       this.dress(c, null, true, 'F', skinHex, MPROFILE);
       if (c.shoes === 'sho1') this.want('shoe', 'sock', mat('#f7f1ec', { rough: 0.9 }));
@@ -623,7 +805,7 @@ export class Avatar3D {
     this.torso = body;
     this.ready = Promise.all(waits);
     this.handNode = null;
-    if (c.bag && !isG) { this.handNode = new Node(); this.handNode.matrix = new Float32Array(16); body.add(this.handNode); this.handNode.add(this.bag(c.bag)); }
+    if (c.bag && !isG && !npc && !pre) { this.handNode = new Node(); this.handNode.matrix = new Float32Array(16); body.add(this.handNode); this.handNode.add(this.bag(c.bag)); }
     this.update(0);
   }
   dress(c, B, F, key, skinHex, profile) {
@@ -689,9 +871,42 @@ export class Avatar3D {
     g.add(mesh(torus(0.08, 0.022, 14, 6, Math.PI), mat(f)).at(0, y + 0.03, z + 0.03));
     return g;
   }
+  // oggetto tenuto in mano (nello spazio del polso: la mano scende di ~8 cm lungo −y). arm 0 = mano destra
+  holdProp(obj, arm = 0) {
+    const n = new Node(); n.matrix = new Float32Array(16); n.add(obj); this.body.add(n);
+    this.props.push({ node: n, arm, obj }); this.update(0); return n;
+  }
+  dropProps() { for (const p of this.props) this.body.remove(p.node); this.props = []; }
+  // Giulia "leggermente arrabbiata" (Personaggi.pdf): palpebre abbassate a metà e sopracciglia inclinate verso il centro
+  async setAngry(on) {
+    this.angry = on;
+    if (this.angryNode) this.angryNode.visible = on;
+    if (!on || this.angryNode || this.cfg.model !== 'giulia') return;
+    await this.ready;
+    const geo = await meshyGeo('giulia_rig.bin'), im = this.texImg || await modelTex('giulia');
+    const E = giuliaEyes(geo, im); if (!E || this.angryNode) return;
+    const n = new Node(); this.angryNode = n; n.visible = this.angry;
+    const lid = mat(E.skin, { rough: 0.7, sss: 0.4 }), ink = mat('#3b2620', { rough: 0.6 });
+    for (const k of ['-1', '1']) {
+      const e = E[k], sx = +k, w = Math.max(e.w, 0.03), h = Math.max(e.h, 0.016);
+      // palpebra: mezza calotta color pelle sopra la metà alta dell'occhio, con la linea delle ciglia
+      n.add(mesh(sphere(24, 12), lid, false).at(e.c[0], e.c[1] + h * 0.42, e.c[2] - 0.004).sc(w * 0.62, h * 0.5, 0.012));
+      const lash = []; for (let i = 0; i <= 10; i++) { const t = -1 + i / 5; lash.push([e.c[0] + t * w * 0.6, e.c[1] + h * 0.08 - t * t * h * 0.06 + (t * sx > 0 ? 0 : 0), e.c[2] + 0.009 - t * t * 0.004]); }
+      n.add(mesh(tube(lash, 0.0018, 6, 20), ink, false));
+      // sopracciglio inclinato: più basso verso il naso
+      const bi = [e.c[0] - sx * w * 0.55, e.c[1] + h * 1.05, e.c[2] + 0.004], bo = [e.c[0] + sx * w * 0.65, e.c[1] + h * 1.55, e.c[2] + 0.0];
+      n.add(mesh(tube([bi, [(bi[0] + bo[0]) / 2, (bi[1] + bo[1]) / 2 + h * 0.08, bi[2] + 0.002], bo], (t) => 0.0032 * (1 - t * 0.5), 6, 10), ink, false));
+    }
+    this.headAttach.add(n);
+  }
+  // informazioni per dipingere sul volto (skincare): texture, zona del viso, spostamento rispetto alla radice
+  faceInfo() { return this.faceInfoData ? { cv: this.faceTex, mat: this.faceMat, ...this.faceInfoData } : null; }
   update(dt) {
     this.t += dt;
-    if (this.lids) { // sbattere le palpebre e occhiolino
+    const shut = !this.eyesOpen && !!this.expr.closed;   // eyesOpen: occhi sempre aperti (skincare), qualunque espressione
+    if (this.closedLids) for (const l of this.closedLids) { l.visible = shut; if (l.hl) l.hl.visible = !shut; }
+    if (this.lids && this.eyesOpen) { this.blink = 0; this.blinkT = 3; for (const L of this.lids) { L.up.rotation = [0.36, 0, 0]; L.lo.rotation = [Math.PI - 0.32, 0, 0]; } }
+    else if (this.lids) { // sbattere le palpebre e occhiolino
       this.blinkT -= dt;
       if (this.blinkT < 0) { this.blink += dt / 0.09; if (this.blink >= 2) { this.blink = 0; this.blinkT = 2.5 + Math.random() * 3.5; } }
       const b = this.blink > 0 ? (this.blink < 1 ? this.blink : 2 - this.blink) : 0;
@@ -705,8 +920,9 @@ export class Avatar3D {
     const s = Math.sin(this.phase);
     this.legs.forEach((L, i) => {
       const side = i === 0 ? 1 : -1;
-      L.hip.rotation = [side * s * 0.5 * w, 0, 0];
-      L.knee.rotation = [Math.max(0, -side * Math.cos(this.phase)) * 0.75 * w, 0, 0];
+      const st = this.sit || 0;
+      L.hip.rotation = [side * s * 0.5 * w - 1.48 * st, 0, (i === 0 ? 1 : -1) * 0.04 * st];
+      L.knee.rotation = [Math.max(0, -side * Math.cos(this.phase)) * 0.75 * w + 1.5 * st, 0, 0];
     });
     const tg = POSES[this.pose] || POSES.idle, k = Math.min(1, dt * 6 || 1);
     ['r', 'l'].forEach((sd, i) => {
@@ -715,16 +931,64 @@ export class Avatar3D {
       a.sh.rotation = [cur[0] + swing, 0, cur[1] + (this.pose ? 0 : a.sx * 0.012 * Math.sin(this.t * 1.3))];
       a.el.rotation = [cur[2] - (this.pose ? 0 : 0.18 * w), 0, cur[3] + (this.pose === 'wave' && i === 0 ? Math.sin(this.t * 7) * 0.3 : 0)];
     });
+    if (this.manual) this.applyManual(this.manual); else this.bones[0].matrix = null;
     // matrici dello scheletro (relative al corpo): osso_mondo × traslazione(−giunto a riposo)
     this.rig.update();
     const T = M4.ident();
     this.bones.forEach((bn, i) => { T[12] = -bn.rest[0]; T[13] = -bn.rest[1]; T[14] = -bn.rest[2]; this.boneMats.set(M4.mul(bn.world, T), i * 16); });
     if (this.handNode) this.handNode.matrix.set(this.arms[0].wr.world);
+    if (this.props) for (const p of this.props) p.node.matrix.set(this.arms[p.arm].wr.world);
     if (this.headAttach) this.headAttach.matrix.set(this.boneMats.subarray(9 * 16, 10 * 16));
     this.body.position = [0, Math.abs(Math.cos(this.phase)) * 0.025 * w + Math.sin(this.t * 2.1) * 0.003, 0];
     this.head.rotation = [0, -s * 0.04 * w + Math.sin(this.t * 0.7) * 0.04 * (1 - w), this.pose ? Math.sin(this.t * 0.9) * 0.035 : 0];
+    if (this.talk) this.head.rotation = [this.head.rotation[0] + Math.sin(this.t * 7.5) * 0.035, this.head.rotation[1], this.head.rotation[2] + Math.sin(this.t * 3.1) * 0.02];
+    if (this.happy) this.head.rotation = [this.head.rotation[0] - 0.05 + Math.sin(this.t * 5) * 0.03, this.head.rotation[1], this.head.rotation[2] + Math.sin(this.t * 2.6) * 0.06];
+    if (this.still) {   // inquadratura del volto: testa ferma (la skincare si dipinge sulla pelle), salvo le reazioni
+      this.body.position = [0, 0, 0];
+      this.head.rotation = this.headAnim ? this.headAnim(this.t) : [0, 0, 0];
+    }
+    // personaggio maschile: la testa non è un osso, segue il busto quando si inclina (pilates)
+    if (this.headRest && !this.headAttach) {
+      const lean = this.manual?.lean || 0, p = this.pivot(), r = this.headRest, c = Math.cos(lean), sn = Math.sin(lean);
+      this.head.position = [p[0] + (r[0] - p[0]) * c - (r[1] - p[1]) * sn, p[1] + (r[0] - p[0]) * sn + (r[1] - p[1]) * c, r[2]];
+      this.head.rotation = [this.head.rotation[0], this.head.rotation[1], this.head.rotation[2] + lean];
+    }
+  }
+  // ---------- posa libera (pilates): angoli nel piano frontale ----------
+  // manual = { lean, arms: [{ sz, ez }, { sz, ez }], legs: [{ hz, kz }, { hz, kz }] }
+  // arms/legs[0] = lato destro del personaggio (x < 0). sz/ez relativi al busto, hz assoluto (rispetto alla verticale), kz relativo alla coscia.
+  pivot() { const h = this.legs[0].hip.rest; return [0, h[1] + 0.04, 0]; }
+  applyManual(M) {
+    const t = this.bones[0], p = this.pivot(), lean = M.lean || 0, c = Math.cos(lean), s = Math.sin(lean);
+    const m = t.matrix || new Float32Array(16); m.fill(0);
+    m[0] = c; m[1] = s; m[4] = -s; m[5] = c; m[10] = 1; m[15] = 1;
+    m[12] = p[0] - (c * p[0] - s * p[1]); m[13] = p[1] - (s * p[0] + c * p[1]);
+    t.matrix = m;
+    this.arms.forEach((a, i) => { const q = M.arms?.[i] || {}; a.sh.rotation = [q.sx || 0, 0, q.sz || 0]; a.el.rotation = [0, 0, q.ez || 0]; });
+    this.legs.forEach((L, i) => { const q = M.legs?.[i] || {}; L.hip.rotation = [q.hx || 0, 0, (q.hz || 0) - lean]; L.knee.rotation = [0, 0, q.kz || 0]; });
+  }
+  // posizioni dei giunti nello spazio del personaggio (dopo l'ultimo aggiornamento dello scheletro)
+  jointPositions() {
+    const P = (n) => [n.world[12], n.world[13], n.world[14]], T = this.bones[0].world;
+    const j = { neck: M4.apply(T, [0, this.arms[0].sh.rest[1] + 0.1, 0]), waist: M4.apply(T, [0, this.pivot()[1] + 0.2, 0]) };
+    this.arms.forEach((a, i) => { j['sh' + i] = P(a.sh); j['el' + i] = P(a.el); j['wr' + i] = P(a.wr); });
+    this.legs.forEach((L, i) => { j['hip' + i] = P(L.hip); j['kn' + i] = P(L.knee); j['an' + i] = M4.apply(L.knee.world, L.ank); });
+    return j;
+  }
+  // giunti per una posa qualsiasi (senza cambiare quella mostrata: il prossimo update la ripristina)
+  jointsFor(M) { this.applyManual(M); this.rig.update(); const j = this.jointPositions(); this.update(0); return j; }
+  // riposo delle ossa (per risolvere le pose): direzioni a riposo dei segmenti
+  restDirs() {
+    const d = (a, b) => [b[0] - a[0], b[1] - a[1]];
+    return {
+      upper: this.arms.map(a => d(a.sh.rest, a.el.rest)), fore: this.arms.map(a => d(a.el.rest, [a.el.rest[0] + a.wr.position[0], a.el.rest[1] + a.wr.position[1]])),
+      thigh: this.legs.map(L => d(L.hip.rest, L.knee.rest)), shin: this.legs.map(L => [L.ank[0], L.ank[1]]),
+    };
   }
 }
+
+// a casa (camera, bagno, cucina) la protagonista non indossa borsa e occhiali: li porta solo fuori casa
+export function homeLook(cfg) { return cfg ? { ...cfg, bag: null, glasses: null } : cfg; }
 
 export const GIULIA = {
   model: 'giulia', base: 'F', skinHex: '#f0c4b2', eyeHex: '#5d9cb2', hairHex: '#f3d38f', hairStyle: 'hf4', blush: 0.9,
