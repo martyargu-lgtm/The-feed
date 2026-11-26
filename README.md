@@ -36,7 +36,3 @@ Poi apri `http://localhost:8000` (da telefono: l'indirizzo IP del computer sulla
 I personaggi derivano dai modelli Meshy (manichino, Giulia, busti con le acconciature), convertiti con gli script in `tools/`:
 riduzione dei poligoni (`qem.cpp`), scheletro e pesi (`rig.py`), vestiti ricavati dal manichino (`garments.py`), estrazione dei capelli dai busti (`hair3.py`), rimozione degli occhiali dalla texture di Giulia (`noglasses.py`).
 I file sorgente OBJ/GLB non sono nel repository.
-
-## File da aggiungere a mano
-
-`assets/models/giorgia_rig.json` (modello di Giorgia, ~4,5 MB) va caricato in `assets/models/`: senza, la scena del bar non si apre.
