@@ -3,7 +3,7 @@ import { state, save, g, fill } from '../state.js';
 import { el, wait, fadeToWhite, CHEVRON_L, CHEVRON_R } from '../stage.js';
 import { setView } from '../engine.js';
 import { EditorView } from '../views.js';
-import { SKIN, EYES, skinGradient, eyeGradient, Avatar3D } from '../avatar3d.js';
+import { SKIN, EYES, skinGradient, eyeGradient, Avatar3D, releasePresets } from '../avatar3d.js';
 import { Stage3D } from '../overlay3d.js';
 import { GiuliaTalk } from '../dialogue.js';
 import { PRESETS, PRESET_IDS } from '../presets.js';
@@ -153,7 +153,7 @@ function choosePreset() {
       state.base = P.base;
       state.avatar = state.avatar?.preset === chosen ? state.avatar : presetConfig(chosen);
       avs[chosen].setPose('wave');
-      await wait(900); st.dispose(); done();
+      await wait(900); st.dispose(); releasePresets(chosen); done();
     });
   });
 }

@@ -20,18 +20,29 @@ function meshyGeo(file, prep) {   // una Geometry per file, condivisa tra gli av
   return geoCache.get(file);
 }
 const texCache = new Map();   // texture dei personaggi dai modelli di riferimento (Giulia e personaggi secondari)
-function modelTex(name) { if (!texCache.has(name)) texCache.set(name, loadImage(MODELS + name + '_tex.jpg')); return texCache.get(name); }
+// sui telefoni la memoria è poca (Safari ricarica la pagina se la supera): texture al massimo 1024 px invece di 2048
+const LOW_MEM = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+export const MAX_TEX = LOW_MEM ? 1024 : 2048;
+function fitTex(im) {
+  if (im.width <= MAX_TEX && im.height <= MAX_TEX) return im;
+  const k = MAX_TEX / Math.max(im.width, im.height), cv = document.createElement('canvas');
+  cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cv._ver = 1; return cv;
+}
+function modelTex(name) { if (!texCache.has(name)) texCache.set(name, loadImage(MODELS + name + '_tex.jpg').then(fitTex)); return texCache.get(name); }
 // ---------- avatar giocabili (6 personaggi già impostati): texture con pelle e occhi ricolorati ----------
 const presetImgs = new Map();
 function presetSources(id) {
   if (!presetImgs.has(id)) presetImgs.set(id, Promise.all([loadImage(MODELS + id + '_tex.jpg'), loadImage(MODELS + id + '_mask.png')]).then(([im, mk]) => {
-    const W = im.width, cv = document.createElement('canvas'); cv.width = cv.height = W;
-    const g = cv.getContext('2d'); g.drawImage(im, 0, 0); const base = g.getImageData(0, 0, W, W);
+    const W = Math.min(im.width, MAX_TEX), cv = document.createElement('canvas'); cv.width = cv.height = W;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, W); const base = g.getImageData(0, 0, W, W);
     g.clearRect(0, 0, W, W); g.drawImage(mk, 0, 0, W, W); const mask = g.getImageData(0, 0, W, W);
     return { W, base, mask };
   }));
   return presetImgs.get(id);
 }
+// dopo la scelta del personaggio: libera le texture degli altri cinque
+export function releasePresets(keep) { for (const id of [...presetImgs.keys()]) if (id !== keep) presetImgs.delete(id); }
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 // colore della pelle scelto (null = quello originale del personaggio)
 export function presetSkin(c) { return c.skin == null ? PRESETS[c.preset].skinRef : skinColor(c); }
@@ -571,7 +582,7 @@ const POSES = { // [spalla x, spalla z, gomito x, gomito z] per braccio destro (
 };
 
 export class Avatar3D {
-  constructor(cfg, { faceRes = 2048 } = {}) {
+  constructor(cfg, { faceRes = MAX_TEX } = {}) {
     this.root = new Node(); this.cfg = { ...cfg };
     this.walk = 0; this.phase = 0; this.t = Math.random() * 10; this.pose = null; this.expr = {};
     this.poseNow = JSON.parse(JSON.stringify(POSES.idle));
