@@ -1,3 +1,6 @@
+// telefoni e tablet: poca memoria video (Safari ricarica la pagina se la supera) → risoluzione, ombre e texture ridotte
+export const LOW_MEM = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4);
+if (LOW_MEM && typeof document !== 'undefined') document.documentElement.classList.add('lowmem');
 // m3d – piccolo motore 3D WebGL2 del gioco (nessuna libreria esterna).
 // Gerarchia di nodi, materiali "argilla" morbidi, luce emisferica + luce principale con ombre morbide,
 // texture da canvas (volto disegnato), costruttori di geometrie (sfera deformabile, tornio, tubi, ecc.).
@@ -295,7 +298,8 @@ precision mediump float; out vec4 f; void main(){ f=vec4(1.0); }`;
 export class Renderer {
   static live = new Set();   // contesti 3D aperti (per le prove: Renderer.live.size)
   constructor(canvas, { alpha = false, clear = '#faedea', shadowSize = 2048 } = {}) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    if (LOW_MEM) shadowSize = Math.min(shadowSize, 1024);
+    const gl = canvas.getContext('webgl2', { antialias: !LOW_MEM, alpha, premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2 non disponibile');
     this.gl = gl; this.canvas = canvas; this.alpha = alpha;
     this.clear = alpha ? [0, 0, 0, 0] : [...hexLin(clear).map(v => Math.pow(v, 1 / 2.2)), 1];

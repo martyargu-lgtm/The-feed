@@ -1,6 +1,6 @@
 // Personaggi 3D del gioco. Corpo ricavato dalla sagoma fornita (Livello_12), volto come nel render di riferimento:
 // testa scolpita (naso, labbra, mento, guance) con occhi, ciglia e sopracciglia disegnati.
-import { Node, mesh, mat, sphere, sphereCap, lathe, rings, tube, torus, rbox, cylinder, disc, hexLin, Geometry, M4 } from './m3d.js';
+import { Node, mesh, mat, sphere, sphereCap, lathe, rings, tube, torus, rbox, cylinder, disc, hexLin, Geometry, M4, LOW_MEM } from './m3d.js';
 import { RIG, joints } from './body.js';
 import { getGeo } from './geoclient.js';
 import { loadMesh, loadImage } from './meshAsset.js';
@@ -21,7 +21,6 @@ function meshyGeo(file, prep) {   // una Geometry per file, condivisa tra gli av
 }
 const texCache = new Map();   // texture dei personaggi dai modelli di riferimento (Giulia e personaggi secondari)
 // sui telefoni la memoria è poca (Safari ricarica la pagina se la supera): texture al massimo 1024 px invece di 2048
-const LOW_MEM = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 export const MAX_TEX = LOW_MEM ? 1024 : 2048;
 function fitTex(im) {
   if (im.width <= MAX_TEX && im.height <= MAX_TEX) return im;

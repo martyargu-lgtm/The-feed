@@ -1,7 +1,7 @@
 // Strumenti per gli oggetti 3D delle interfacce dedicate (scelta del personaggio, scelta dei prodotti, minigiochi):
 // - Stage3D: un livello 3D trasparente sopra l'interfaccia, in cui 1 unità = 100 px del palcoscenico (z = 0)
 // - funzioni per posizionare oggetti 3D della stanza "sotto il dito" (davanti alla telecamera)
-import { Renderer, Camera, Node, norm, cross, sub } from './m3d.js';
+import { Renderer, Camera, Node, norm, cross, sub, LOW_MEM } from './m3d.js';
 import { STAGE_W, STAGE_H, stageScale, onResize } from './stage.js';
 
 export class Stage3D {
@@ -15,7 +15,7 @@ export class Stage3D {
     this.cam = new Camera(fov, 1, 100);
     const d = (STAGE_H / 200) / Math.tan(fov * Math.PI / 360);   // distanza per avere 100 px per unità
     this.cam.position = [0, 0, d]; this.cam.target = [0, 0, 0];
-    this.resize = () => this.r.setSize(STAGE_W, STAGE_H, Math.max(0.5, Math.min(1.5, (window.devicePixelRatio || 1) * stageScale())));
+    this.resize = () => this.r.setSize(STAGE_W, STAGE_H, Math.max(0.5, Math.min(LOW_MEM ? 0.8 : 1.5, (window.devicePixelRatio || 1) * stageScale())));
     this.resize(); onResize(this.resize);
     this.ticks = new Set(); this.alive = true;
     let last = performance.now();

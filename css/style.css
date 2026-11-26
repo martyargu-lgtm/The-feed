@@ -6,7 +6,7 @@
 html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:'Lexend',system-ui,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none}
 #app{position:fixed;inset:0;background:#f3e3df;overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#fff}
-#gl{position:absolute;inset:0;width:1920px;height:1080px;display:block;transition:filter .6s}
+#gl{position:absolute;inset:0;width:1920px;height:1080px;display:block;transition:filter .6s,opacity .6s}
 #gl.blur{filter:blur(16px) saturate(.92)}
 #world{display:none}
 #world .layer{position:absolute;left:0;top:0}
@@ -835,3 +835,5 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:'Lexe
 .pk-cart .slot .rm{position:absolute;right:-10px;top:-10px;width:44px;height:44px;border-radius:50%;background:var(--pink);color:#fff;font-size:34px;line-height:42px;text-align:center;font-weight:600;box-shadow:0 4px 10px rgba(150,60,80,.3);display:none;z-index:3}
 .pk-cart .slot.full .rm{display:block}
 .fx-zones{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:1}
+/* telefoni: la sfocatura CSS sulla scena 3D animata consuma molta memoria video → stanza velata invece che sfocata */
+html.lowmem #gl.blur{filter:none;opacity:.45}
