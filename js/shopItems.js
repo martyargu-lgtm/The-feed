@@ -137,10 +137,7 @@ export function magliaVerde() {
     // costine: in fondo, ai polsini e al collo (bande più scure con righine verticali)
     const rib = panel({ xl: () => -w(1) - 0.002, xr: () => w(1) + 0.002, ytF: () => -P.len + 0.05, yb: () => -P.len, T: 0.037, edge: 0.06, top: 0.15, nv: 6 });
     g.add(mesh(rib.front, tm)); g.add(mesh(rib.back, tm));
-    for (const sd of [-1, 1]) {
-      const n = g['sleeve' + (sd < 0 ? 'L' : 'R')], S = n.sleeve, c = panel({ xl: () => -S.w1 / 2 - 0.002, xr: () => S.w1 / 2 + 0.002, ytF: () => -S.len + 0.05, yb: () => -S.len, T: 0.022, edge: 0.15, top: 0.15, nv: 6, nu: 12 });
-      n.add(mesh(c.front, tm)); n.add(mesh(c.back, tm));
-    }
+    for (const sd of [-1, 1]) { const c = sleeveQuad(P.sl, sd, { T: 0.027, t0: 0.91, t1: 1, grow: 0.03, nv: 6, nu: 12, fold: 0 }); g.add(mesh(c.front, tm)); g.add(mesh(c.back, tm)); }
   } });
 }
 export function canottaFucsia() { return top3d('tank', '#ef44c9', { trim: '#cf2fae' }); }
@@ -184,14 +181,36 @@ function panel(o) {
   };
   return { front: geo(1), back: geo(-1), zAt: front };
 }
+// manica: quadrilatero (ascella A, spalla S, polsino interno Bi ed esterno Bo) con lo stesso volume dei pannelli.
+// La spalla S coincide con l'angolo della spalla del corpo: la linea delle spalle continua nella manica.
+function sleeveQuad(Sl, sd, { T = 0.02, t0 = 0, t1 = 1, grow = 0, nu = 16, nv = 30, fold = 0.005, folds = 2 } = {}) {
+  const mx = (p) => [p[0] * sd, p[1]];
+  const A = mx(Sl.A), S = mx(Sl.S), Bi = mx(Sl.Bi), Bo = mx(Sl.Bo);
+  const at = (u, v) => { const t = t0 + (t1 - t0) * v, l = [A[0] + (Bi[0] - A[0]) * t, A[1] + (Bi[1] - A[1]) * t], r = [S[0] + (Bo[0] - S[0]) * t, S[1] + (Bo[1] - S[1]) * t]; const uu = -grow + u * (1 + 2 * grow); return [l[0] + (r[0] - l[0]) * uu, l[1] + (r[1] - l[1]) * uu]; };
+  const z = (u, v) => {
+    const t = t0 + (t1 - t0) * v, e = Math.pow(clamp01(Math.min(u, 1 - u) / 0.16), 0.55), eb = Math.pow(clamp01((1 - t) / 0.04), 0.5), et = Math.pow(clamp01(t / 0.12), 0.6);
+    return T * (0.62 + 0.38 * Math.sin(Math.PI * u)) * e * (t1 < 1 ? 1 : eb) * (t0 > 0 ? 1 : et) + fold * Math.pow(t, 1.3) * Math.sin(u * folds * Math.PI * 2 + sd) * e;
+  };
+  const geo = (side) => {
+    const pos = [], idx = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, y] = at(i / nu, j / nv); pos.push(x, y, side * Math.max(0.0008, z(i / nu, j / nv)) - 0.004); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 2, d = a + nu + 1;
+      if (side * sd > 0) idx.push(a, d, c, a, c, b); else idx.push(a, b, c, a, c, d);
+    }
+    return new Geometry(pos, Geometry.computeNormals(new Float32Array(pos), idx), null, idx);
+  };
+  return { front: geo(1), back: geo(-1), at, z };
+}
 const neckF = (nw, drop) => (x) => -drop * Math.sqrt(Math.max(0, 1 - (x / nw) ** 2));
 const TOPS = {
-  tee:     { len: 0.6,  w: [[0, 0.15], [0.33, 0.205], [1, 0.2]], nw: 0.07, drop: 0.06, back: 0.018, slope: 0.045, sleeve: { at: [0.15, -0.1], len: 0.21, w0: 0.15, w1: 0.13, ang: 0.95 }, folds: 3.5, fold: 0.008 },
-  shirt:   { len: 0.66, w: [[0, 0.15], [0.3, 0.205], [1, 0.2]], nw: 0.065, drop: 0.05, back: 0.012, slope: 0.045, sleeve: { at: [0.165, -0.135], len: 0.54, w0: 0.11, w1: 0.075, ang: 0.13 }, folds: 3, fold: 0.007 },
-  sweater: { len: 0.6,  w: [[0, 0.16], [0.35, 0.21], [1, 0.21]], nw: 0.07, drop: 0.035, back: 0.012, slope: 0.045, sleeve: { at: [0.175, -0.135], len: 0.56, w0: 0.12, w1: 0.08, ang: 0.15 }, folds: 3.5, fold: 0.009 },
-  tank:    { len: 0.45, w: [[0, 0.11], [0.36, 0.175], [1, 0.17]], nw: 0.07, drop: 0.07, back: 0.025, slope: 0, sleeve: null, folds: 3.5, fold: 0.008 },
-  dress:   { len: 1.0,  w: [[0, 0.12], [0.1, 0.165], [0.2, 0.15], [0.36, 0.16], [1, 0.3]], nw: 0.07, drop: 0.07, back: 0.025, slope: 0, sleeve: null, folds: 5, fold: 0.016 },
-  dressS:  { len: 1.02, w: [[0, 0.15], [0.2, 0.165], [0.38, 0.17], [1, 0.29]], nw: 0.07, drop: 0.055, back: 0.015, slope: 0.04, sleeve: { at: [0.15, -0.095], len: 0.16, w0: 0.13, w1: 0.12, ang: 1.0 }, folds: 5, fold: 0.015 },
+  // sl: A ascella, S spalla (= angolo del corpo), Bo/Bi polsino esterno/interno (metà destra; la sinistra è speculare)
+  tee:     { len: 0.6,  w: [[0, 0.175], [0.33, 0.205], [1, 0.2]], nw: 0.07, drop: 0.06, back: 0.018, slope: 0.04, sl: { A: [0.19, -0.23], S: [0.172, -0.04], Bo: [0.37, -0.19], Bi: [0.325, -0.315] }, folds: 3.5, fold: 0.008 },
+  shirt:   { len: 0.66, w: [[0, 0.19], [0.3, 0.205], [1, 0.2]], nw: 0.065, drop: 0.05, back: 0.012, slope: 0.045, sl: { A: [0.185, -0.22], S: [0.187, -0.045], Bo: [0.31, -0.63], Bi: [0.235, -0.635] }, folds: 3, fold: 0.007 },
+  sweater: { len: 0.6,  w: [[0, 0.2], [0.35, 0.21], [1, 0.21]], nw: 0.07, drop: 0.035, back: 0.012, slope: 0.045, sl: { A: [0.195, -0.23], S: [0.197, -0.045], Bo: [0.35, -0.64], Bi: [0.272, -0.655] }, folds: 3.5, fold: 0.009 },
+  tank:    { len: 0.45, w: [[0, 0.125], [0.36, 0.175], [1, 0.17]], nw: 0.07, drop: 0.07, back: 0.025, slope: 0.012, sl: null, folds: 3.5, fold: 0.008 },
+  dress:   { len: 1.0,  w: [[0, 0.145], [0.16, 0.168], [0.28, 0.152], [0.4, 0.162], [1, 0.3]], nw: 0.072, drop: 0.07, back: 0.025, slope: 0.025, sl: null, folds: 5, fold: 0.016 },
+  dressS:  { len: 1.02, w: [[0, 0.165], [0.2, 0.168], [0.38, 0.17], [1, 0.29]], nw: 0.07, drop: 0.055, back: 0.015, slope: 0.04, sl: { A: [0.16, -0.2], S: [0.163, -0.04], Bo: [0.305, -0.165], Bi: [0.27, -0.27] }, folds: 5, fold: 0.015 },
 };
 function top3d(kind, col, { trim = null, hang = true, detail = null } = {}) {
   const P = TOPS[kind], g = new Node(), m = M(col, { rough: 0.85 }), tm = M(trim || shade(col, 0.9), { rough: 0.88 });
@@ -206,39 +225,39 @@ function top3d(kind, col, { trim = null, hang = true, detail = null } = {}) {
   // bordino dello scollo (davanti)
   const nk = []; for (let i = 0; i <= 30; i++) { const x = -P.nw + 2 * P.nw * i / 30, y = neckF(P.nw, P.drop)(x); nk.push([x, y - 0.004, B.zAt(x, y - 0.004) + 0.001]); }
   g.add(mesh(tube(nk, 0.0045, 5), tm));
-  if (P.sleeve) for (const sd of [-1, 1]) {
-    const S = P.sleeve, sl = panel({ xl: (v) => -(S.w0 + (S.w1 - S.w0) * v) / 2, xr: (v) => (S.w0 + (S.w1 - S.w0) * v) / 2, ytF: (x) => -0.035 * (2 * x / S.w0) ** 2, yb: () => -S.len, T: 0.02, folds: 2, fold: 0.005, phase: sd, edge: 0.18, nu: 16, nv: 30 });
-    const n = new Node(); n.add(mesh(sl.front, m)); n.add(mesh(sl.back, m));
-    n.position = [sd * S.at[0], S.at[1], -0.004]; n.rotation = [0, 0, sd * S.ang]; g.add(n);
-    // orlo della manica (o polsino)
-    const hw = S.w1 / 2, cuff = []; for (let i = 0; i <= 10; i++) { const x = -hw + 2 * hw * i / 10; cuff.push([x, -S.len + 0.012, 0.0215 * (0.62 + 0.38 * Math.sin(Math.PI * i / 10)) * Math.pow(Math.min(1, Math.min(i, 10 - i) / 1.8), 0.55) + 0.001]); }
-    n.add(mesh(tube(cuff, 0.0028, 4), tm));
-    n.sleeve = S; g['sleeve' + (sd < 0 ? 'L' : 'R')] = n;
+  if (P.sl) for (const sd of [-1, 1]) {
+    const Q = sleeveQuad(P.sl, sd);
+    g.add(mesh(Q.front, m)); g.add(mesh(Q.back, m));
+    // orlo della manica
+    const cuff = []; for (let i = 0; i <= 12; i++) { const u = i / 12, [x, y] = Q.at(u, 0.965); cuff.push([x, y, Q.z(u, 0.965) - 0.003]); }
+    g.add(mesh(tube(cuff, 0.0026, 4), tm));
   }
   // orlo: cucitura in fondo al davanti
   const hm = []; for (let i = 0; i <= 30; i++) { const x = -w(1) * 0.96 + 2 * w(1) * 0.96 * i / 30; hm.push([x, -P.len + 0.018, B.zAt(x, -P.len + 0.018) + 0.0008]); }
   g.add(mesh(tube(hm, 0.0022, 4), tm));
   g.zAt = B.zAt; g.P = P;
   detail?.(g, { m, tm, B, P, w });
-  if (hang) g.add(hanger(P.sleeve ? 0.17 : 0.15, 0.0, false));
+  if (hang) g.add(hanger(P.sl ? 0.17 : 0.14, 0.0, false));
   return g;
 }
 // pantaloni: bacino (dalla vita all'inforcatura) + due gambe che si allargano o si stringono come le sagome di prima
 const PANTS = {
-  wide:     { len: 1.02, hip: 0.2, inTop: 0.02, inHem: 0.045, outTop: 0.2, outHem: 0.3, folds: 2.5, fold: 0.012 },
-  flare:    { len: 1.0,  hip: 0.19, inTop: 0.022, inHem: 0.03, outTop: 0.19, outHem: 0.25, knee: [0.05, 0.17], folds: 2, fold: 0.008 },
-  straight: { len: 1.0,  hip: 0.18, inTop: 0.022, inHem: 0.05, outTop: 0.18, outHem: 0.19, folds: 2, fold: 0.006 },
+  wide:     { len: 1.02, hip: 0.2, inTop: 0.001, inHem: 0.06, outTop: 0.2, outHem: 0.3, folds: 2.5, fold: 0.012 },
+  flare:    { len: 1.0,  hip: 0.19, inTop: 0.001, inHem: 0.03, outTop: 0.19, outHem: 0.25, knee: [0.05, 0.17], folds: 2, fold: 0.008 },
+  straight: { len: 1.0,  hip: 0.18, inTop: 0.001, inHem: 0.055, outTop: 0.18, outHem: 0.19, folds: 2, fold: 0.006 },
 };
 function pants3d(kind, col, { band = null, hang = true, detail = null } = {}) {
   const P = PANTS[kind], g = new Node(), m = M(col, { rough: 0.86 }), bm = M(band || shade(col, 0.88), { rough: 0.86 });
-  const hip = panel({ xl: (v) => -P.hip * (1 - 0.1 * v * v), xr: (v) => P.hip * (1 - 0.1 * v * v), ytF: () => 0.03, yb: () => -0.24, T: 0.029, edge: 0.08, top: 0.04 });   // si stringe sotto: sparisce dentro le gambe
+  const hip = panel({ xl: (v) => -P.hip * (1 - 0.1 * v * v), xr: (v) => P.hip * (1 - 0.1 * v * v), ytF: () => 0.03, yb: (x) => -0.25 - 0.6 * Math.abs(x), T: 0.029, edge: 0.08, top: 0.04 });   // si stringe sotto: sparisce dentro le gambe   // in basso a punta: il cavallo
   g.add(mesh(hip.front, m)); g.add(mesh(hip.back, m));
   const legs = [];
   for (const sd of [-1, 1]) {
     const edgeX = (v, a, b) => a + (b - a) * v;
-    const inner = (v) => P.knee ? (v < 0.62 ? edgeX(v / 0.62, P.inTop, P.knee[0]) : edgeX((v - 0.62) / 0.38, P.knee[0], P.inHem)) : edgeX(v, P.inTop, P.inHem);
+    // il cavallo: sopra le gambe si toccano; da lì in giù si aprono a V rovesciata (Λ) fino all'orlo
+    const vc = (0.25 - 0.03) / (P.len - 0.03);
+    const inner = (v) => v <= vc ? P.inTop : (P.knee ? (v < 0.62 ? edgeX((v - vc) / (0.62 - vc), P.inTop, P.knee[0]) : edgeX((v - 0.62) / 0.38, P.knee[0], P.inHem)) : edgeX((v - vc) / (1 - vc), P.inTop, P.inHem));
     const outer = (v) => P.knee ? (v < 0.62 ? edgeX(v / 0.62, P.outTop, P.knee[1]) : edgeX((v - 0.62) / 0.38, P.knee[1], P.outHem)) : edgeX(v, P.outTop, P.outHem);
-    const L = panel({ xl: (v) => sd < 0 ? -outer(v) : inner(v), xr: (v) => sd < 0 ? -inner(v) : outer(v), ytF: () => -0.06, yb: () => -P.len, T: 0.027, folds: P.folds, fold: P.fold, phase: sd * 0.8, edge: 0.14, top: 0.25 });
+    const L = panel({ xl: (v) => sd < 0 ? -outer(v) : inner(v), xr: (v) => sd < 0 ? -inner(v) : outer(v), ytF: () => -0.03, yb: () => -P.len, T: 0.032, folds: P.folds, fold: P.fold, phase: sd * 0.8, edge: 0.14, top: 0.02 });   // le gambe stanno davanti al bacino: tra le gambe resta la V rovesciata
     g.add(mesh(L.front, m)); g.add(mesh(L.back, m)); legs.push(L);
   }
   // cintura in vita, passanti e bottone
@@ -247,7 +266,7 @@ function pants3d(kind, col, { band = null, hang = true, detail = null } = {}) {
   for (const x of [-0.12, -0.05, 0.05, 0.12]) g.add(mesh(rbox(0.008, 0.04, 0.004, 0.4), bm).at(x, 0.012, 0.036));
   g.add(mesh(sphere(10, 8), W(shade(col, 0.7))).at(0, 0.012, 0.037).sc(0.009, 0.009, 0.004));
   // patta: cucitura curva sul davanti
-  g.add(mesh(tube([[0.006, -0.012, 0.031], [0.03, -0.03, 0.031], [0.03, -0.14, 0.03], [0.006, -0.17, 0.029]], 0.0018, 4), bm));
+  g.add(mesh(tube([[0.006, -0.012, 0.035], [0.03, -0.03, 0.036], [0.03, -0.14, 0.036], [0.006, -0.17, 0.035]], 0.0018, 4), bm));
   g.legZ = (sd, x, y) => legs[sd < 0 ? 0 : 1].zAt(x, y);
   detail?.(g, { m, bm, P, legs });
   if (hang) g.add(hanger(0.16, 0.05, true));
@@ -293,7 +312,7 @@ export function jeansZampa() {
     // impunture chiare: tasche davanti, cucitura laterale; orlo
     const st = M('#c9a46a');
     for (const sd of [-1, 1]) {
-      g.add(mesh(tube([[sd * 0.065, -0.012, 0.032], [sd * 0.1, -0.06, 0.031], [sd * 0.165, -0.085, 0.026]], 0.0016, 4, 10), st));
+      g.add(mesh(tube([[sd * 0.065, -0.012, 0.035], [sd * 0.1, -0.06, 0.036], [sd * 0.165, -0.085, 0.031]], 0.0016, 4, 10), st));
       const L = legs[sd < 0 ? 0 : 1], side = [], hem = [];
       for (let i = 0; i <= 20; i++) { const v = i / 20, y = -0.08 - (P.len - 0.1) * v, ox = v < 0.62 ? P.outTop + (P.knee[1] - P.outTop) * v / 0.62 : P.knee[1] + (P.outHem - P.knee[1]) * (v - 0.62) / 0.38, x = sd * (ox - 0.012); side.push([x, y, L.zAt(x, y) + 0.0008]); }
       g.add(mesh(tube(side, 0.0014, 4), st));
