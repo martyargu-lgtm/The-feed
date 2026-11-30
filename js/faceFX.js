@@ -18,7 +18,7 @@ export const ZONES = {
 
 // REVISIONE (30/11): zone centrate su fronte, guance e mento di ciascuno dei 6 avatar (calibrate a vista sui volti 3D)
 const FIT = {
-  p1: { f: 1.15, cu: 1.35, cv: -0.95, m: -2.25 },
+  p1: { f: 1.15, cu: 1.35, cv: -0.95, m: -2.08 },
   p2: { f: 1.2, cu: 1.4, cv: -1.0, m: -2.25 },
   p3: { f: 1.15, cu: 1.3, cv: -1.0, m: -2.5 },
   p4: { f: 1.05, cu: 1.35, cv: -0.95, m: -2.35, fry: 0.27 },
