@@ -47,6 +47,8 @@ export function typewriter(node, text) {
 }
 
 // Personaggio a mezzo busto che parla (Giulia; nella Scena 2 anche l'esperta Laura, con la vignetta azzurra)
+// foto scattate nei minigiochi (pranzo, poke, colazione, outfit, pilates, polaroid)
+const PHOTO_SEL = '.s4-photo, .pk-photo-out, .cam-ui, .s5-share, .s3-gal, .polaroid, .posted';
 export class GiuliaTalk {
   constructor(ui, { who = 'GIULIA', cfg = GIULIA, theme = '', angry = false } = {}) {
     this.node = el(`<div class="dlg ${theme}">
@@ -56,6 +58,9 @@ export class GiuliaTalk {
         <button class="next" aria-label="Avanti">${CHEVRON_R.replace('currentColor', '#fff')}</button></div>
     </div>`);
     ui.appendChild(this.node);
+    // REVISIONE (30/11 bis): se sullo schermo c'è una foto appena scattata, durante il commento è sfocata insieme alla scena
+    this.under = [...ui.querySelectorAll(PHOTO_SEL)].filter(n => n !== this.node && !this.node.contains(n));
+    this.under.forEach(n => n.classList.add('under-giulia'));
     this.portraitEl = this.node.querySelector('.portrait');
     this.giulia = new GiuliaPortrait(this.portraitEl, cfg);
     if (angry) { this.giulia.avatar.setAngry(true); this.giulia.avatar.root.rotation = [0, -0.1, 0]; }
@@ -91,5 +96,5 @@ export class GiuliaTalk {
       }
     });
   }
-  remove() { this.giulia.dispose(); this.node.remove(); }
+  remove() { this.giulia.dispose(); this.node.remove(); this.under?.forEach(n => n.classList.remove('under-giulia')); }
 }

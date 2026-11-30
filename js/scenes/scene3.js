@@ -744,7 +744,7 @@ async function standingMeeting(c2, fx) {
   await slide(alb, OFF, STAND, P, anims, 1300);
   const talk = new WorldTalk(view);
   await talk.say(alb, ALBERTO_WHO, 'Ehi, tutto bene?');
-  await talk.say(avatar, me(), 'Certo');
+  await talk.say(avatar, me(), `Certo, sono solo un po’ ${g('affaticata', 'affaticato', 'affaticat*')}!`);
   await meetAlberto(c2, talk, alb, 'Come ti chiami?');
 }
 // la domanda sul nome (campo di testo libero), la risposta di Alberto, i cuori e la polaroid

@@ -73,7 +73,7 @@ async function play({ hud, controls, bindRoom }) {
 
   // nel frattempo si preparano i post 3D dei momenti persi e i selfie delle polaroid
   const postsReady = preparePosts(missed);
-  const selfiesReady = Promise.all(met.map(m => selfieCanvas(state.avatar, m.friend).catch(() => null)));
+  const selfiesReady = Promise.all(met.map(m => selfieCanvas(state.avatar, m.friend, 360, state.polBg?.[m.id]).catch(() => null)));
 
   await fadeToWhite(() => {
     ui().innerHTML = ''; glEl().classList.remove('blur');

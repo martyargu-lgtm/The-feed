@@ -475,5 +475,5 @@ async function lauraAndQuiz(ctx, onDone) {
 const QUIZ = [
   { key: 'piattoBello', title: 'Quanto è importante per te che un piatto sia bello da vedere?', opts: ['Molto', 'Abbastanza', 'Poco', 'Per niente'] },
   { key: 'fotoCibo', title: 'Ti capita di fotografare il cibo prima di mangiarlo?', opts: ['Spesso', 'Qualche volta', 'Raramente', 'Mai'] },
-  { key: 'vogliaProvare', title: 'Se vedi un piatto particolarmente bello sui social, quanto ti viene voglia di provarlo?', opts: ['Molto spesso', 'Qualche volta', 'Raramente', 'Mai'] },
+  { key: 'vogliaProvare', title: 'Quanto spesso ti viene voglia di provare un piatto perché lo hai visto sui social e ti ha colpito per il suo aspetto?', opts: ['Molto spesso', 'Qualche volta', 'Raramente', 'Mai'] },
 ];

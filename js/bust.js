@@ -34,6 +34,25 @@ export async function bustImage(cfg, size = 256, opts = {}) {
   return url;
 }
 
+// REVISIONE (30/11 bis): lo sfondo della polaroid è la scena in cui è stata scattata (la scena 3D del momento,
+// ritagliata al centro e leggermente sfocata come lo sfondo di un selfie). Restituisce un JPEG (dataURL) o null.
+export function sceneBackdrop(size = 400) {
+  try {
+    const gl = document.getElementById('gl');
+    if (!gl || !gl.width || !gl.height) return null;
+    const H = gl.height, side = Math.round(H * 0.8), sx = Math.round((gl.width - side) / 2), sy = Math.round(H * 0.06);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    const pad = size * 0.04;   // si disegna un po' più grande: la sfocatura non lascia bordi chiari
+    g.filter = `blur(${Math.round(size / 110)}px)`;
+    g.drawImage(gl, sx, sy, side, side, -pad, -pad, size + pad * 2, size + pad * 2);
+    g.filter = 'none';
+    const d = g.getImageData(size >> 1, size >> 1, 1, 1).data;
+    if (d[3] === 0) return null;   // scena non disponibile
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch (e) { return null; }
+}
+
 // Polaroid "Nuova conoscenza!": SELFIE della protagonista insieme al personaggio appena conosciuto (revisione).
 // Due modelli 3D affiancati, leggermente girati l'uno verso l'altro; inquadratura dall'alto come un selfie a braccio teso.
 export class SelfieBust {

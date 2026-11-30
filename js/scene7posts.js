@@ -87,11 +87,14 @@ function nonnaPost() {
 }
 
 // selfie della protagonista con un personaggio conosciuto (la stessa polaroid «Nuova conoscenza!» del gioco)
-export async function selfieCanvas(meCfg, friendCfg, size = 360) {
+export async function selfieCanvas(meCfg, friendCfg, size = 360, bgUrl = null) {
   const cv = document.createElement('canvas');
-  const b = new SelfieBust(cv, meCfg, friendCfg, { w: size, h: size, bg: '#f6dfe1', live: false });
+  // REVISIONE (30/11 bis): con lo sfondo della scena in cui è stata scattata, i due personaggi si disegnano su fondo trasparente
+  const bgImg = bgUrl ? await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = bgUrl; }) : null;
+  const b = new SelfieBust(cv, meCfg, friendCfg, { w: size, h: size, bg: bgImg ? null : '#f6dfe1', live: false });
   await b.ready; b.draw(0);
   const out = document.createElement('canvas'); out.width = size; out.height = size;
+  if (bgImg) out.getContext('2d').drawImage(bgImg, 0, 0, size, size);
   out.getContext('2d').drawImage(cv, 0, 0);
   b.dispose();
   return out;

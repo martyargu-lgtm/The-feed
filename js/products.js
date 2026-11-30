@@ -28,7 +28,7 @@ const ONLY_EXTRA = {
 };
 // frasi aggiunte in coda quando ci sono anche tonico e/o contorno occhi
 const EXTRA_TAIL = {
-  equilibrata: { tonico: 'Il tonico ha dato un tocco di freschezza in più!', contorno: 'E il contorno occhi ti regala uno sguardo riposato!', 'tonico+contorno': 'Con tonico e contorno occhi la routine è davvero da applausi!' },
+  equilibrata: { tonico: 'Il tonico ha dato un tocco di freschezza in più!', contorno: 'Il contorno occhi ti regala uno sguardo riposato!', 'tonico+contorno': 'Con tonico e contorno occhi la routine è davvero da applausi!' },
   secca: { tonico: 'Il tonico rinfresca, ma non basta a idratare.', contorno: 'Il contorno occhi aiuta, ma la pelle chiede ancora più cura.', 'tonico+contorno': 'Tonico e contorno occhi fanno bene, ma alla pelle manca ancora qualcosa.' },
   oleosa: { tonico: 'Il tonico aiuta a riequilibrare, ma i prodotti sono ancora troppi.', contorno: 'Il contorno occhi è una bella idea, ma la pelle resta lucida.', 'tonico+contorno': 'Tonico e contorno occhi sono ottimi, ma la pelle resta un po\' lucida.' },
   irritazione: { tonico: 'Il tonico non basta a calmare le irritazioni.', contorno: 'Il contorno occhi è delicato, ma il resto del viso è irritato.', 'tonico+contorno': 'Tonico e contorno occhi non bastano a calmare i rossori.' },

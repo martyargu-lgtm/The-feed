@@ -77,7 +77,7 @@ export function tray(w = 0.3, d = 0.2) { return mesh(rbox(w, 0.018, d, 0.2), M('
 export function milkCup() {
   const g = new Node();
   g.add(mesh(lathe([[0, 0], [0.036, 0], [0.042, 0.01], [0.046, 0.085], [0.047, 0.09]], 28), glaze('#efe7dc')));
-  g.add(mesh(torus(0.024, 0.0065, 16, 8, Math.PI * 1.15), glaze('#efe7dc')).at(0.047, 0.045, 0).rot(Math.PI / 2, 0, -Math.PI / 2 - 0.25));
+  // revisione 30/11 bis: tazza senza manico (il manico storto è stato tolto)
   const milk = mesh(disc(0.043, 28), M('#fbf8f2', { rough: 0.5 }), false).at(0, 0.06, 0); g.add(milk);
   const green = mesh(disc(0.03, 28), M('#7da63c', { rough: 0.6 }), false).at(0, 0.0605, 0); green.scale = [0, 1, 0]; g.add(green);
   // decoro latte art (foglia) che appare alla fine

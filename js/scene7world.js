@@ -186,6 +186,8 @@ export function buildNightRoom() {
 export function wallPolaroid(img) {
   const g = new Node();
   g.add(box(0.27, 0.32, 0.012, '#fdfbf7', 0.1).at(0, 0, 0));
+  // REVISIONE (30/11 bis): faccia anteriore piatta sopra la cornice (copre la cucitura verticale in mezzo)
+  g.add(mesh(quadXY(0.262, 0.316), mat('#fdfbf7', { rough: 0.9 }), false).at(0, 0, 0.0062));
   const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#f6dfe1'; c.fillRect(0, 0, w, h); if (img) c.drawImage(img, 0, 0, w, h); });
   g.add(mesh(quadXY(0.23, 0.23), mat('#ffffff', { map: tex, rough: 0.6 }), false).at(0, 0.03, 0.0065));
   g.add(box(0.09, 0.03, 0.004, '#f3d9a8', 0.2).at(0, 0.16, 0.008).rot(0, 0, 0.12));

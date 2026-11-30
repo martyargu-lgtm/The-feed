@@ -20,6 +20,7 @@ function fresh() {
     varsActive: false,    // le barre compaiono solo dalla Scena 1
     day: 1,
     collezione: [],       // conoscenze della partita (polaroid): si azzerano a ogni nuova partita
+    polBg: {},            // sfondo di ogni polaroid: la scena in cui è stata scattata (JPEG piccolo)
     flags: {},            // conseguenze permanenti delle scelte: flags['scena1.colazione'] = 'smoothie'
     checkpoint: 'start',  // ultimo punto di ripresa
   };

@@ -290,15 +290,44 @@ export function besciamellaBowl() {
   return g;
 }
 // spicchio di parmigiano con un po' di grattugiato
+// REVISIONE (30/11 bis): spicchio vero, tagliato dalla forma: pasta paglierina granulosa, crosta dorata sul dorso
+// e sui bordi, cristalli chiari; accanto un mucchietto di grattugiato
+function facesGeo(quads) {   // facce piane (normali nette): ogni faccia ha i suoi vertici
+  const pos = [], idx = [];
+  for (const q of quads) { const b = pos.length / 3; q.forEach(p => pos.push(...p)); for (let i = 1; i < q.length - 1; i++) idx.push(b, b + i, b + i + 1); }
+  return new Geometry(pos, Geometry.computeNormals(new Float32Array(pos), idx), null, idx);
+}
 export function parmigiano() {
-  const g = new Node();
-  const pts = [[-0.09, -0.035], [0.08, -0.05], [0.07, 0.05], [-0.07, 0.04]];
-  const shape = []; for (const [x, z] of pts) shape.push([x, z]);
-  const w = new Node(); g.add(w);
-  w.add(mesh(rbox(0.17, 0.08, 0.1, 0.12), mat('#f2c76f', { rough: 0.7 })).at(0, 0.04, 0).rot(0, 0.25, 0));
-  w.add(mesh(rbox(0.175, 0.02, 0.105, 0.3), mat('#dba653', { rough: 0.7 })).at(0, 0.082, 0).rot(0, 0.25, 0));
-  lumps(g, ['#f6dc8f', '#f1cf76'], 0.06, 18, 0.004, 5, 0.012);
-  g.children.slice(1).forEach(n => { n.position = [n.position[0] + 0.05, n.position[1], n.position[2] + 0.07]; });
+  const g = new Node(), w = new Node(); g.add(w);
+  const R = 0.17, H = 0.075, TH = 0.4, RIND = 0.016, N = 10;
+  const P = (r, a, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  const pasta = [], crosta = [], arc = (k) => -TH + 2 * TH * k / N;
+  for (let i = 0; i < N; i++) {
+    const a0 = arc(i), a1 = arc(i + 1), Ri = R - RIND;
+    // sopra e sotto: pasta fino alla crosta, poi il bordo di crosta
+    pasta.push([[0, H, 0], P(Ri, a1, H), P(Ri, a0, H)], [[0, 0, 0], P(Ri, a0, 0), P(Ri, a1, 0)]);
+    crosta.push([P(Ri, a0, H), P(Ri, a1, H), P(R, a1, H - 0.004), P(R, a0, H - 0.004)].reverse(), [P(Ri, a0, 0), P(R, a0, 0.004), P(R, a1, 0.004), P(Ri, a1, 0)].reverse());
+    crosta.push([P(R, a0, 0.004), P(R, a0, H - 0.004), P(R, a1, H - 0.004), P(R, a1, 0.004)]);   // il dorso della forma
+  }
+  for (const [a, s] of [[-TH, 1], [TH, -1]]) {   // le due facce del taglio
+    const Ri = R - RIND, q = [[0, 0, 0], P(Ri, a, 0), P(Ri, a, H), [0, H, 0]], c = [P(Ri, a, 0), P(R, a, 0.004), P(R, a, H - 0.004), P(Ri, a, H)];
+    pasta.push(s > 0 ? q : q.slice().reverse()); crosta.push(s > 0 ? c : c.slice().reverse());
+  }
+  w.add(mesh(facesGeo(pasta), mat('#f3d98e', { rough: 0.85, double: true })));
+  w.add(mesh(facesGeo(crosta), mat('#d39a42', { rough: 0.6, spec: 0.2, shin: 30, double: true })));
+  // granulosità: cristalli chiari e piccole scaglie sulle facce
+  let sd = 7; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) {
+    const a = (rnd() * 2 - 1) * TH * 0.8, r = 0.03 + rnd() * (R - RIND - 0.04);
+    w.add(mesh(sphere(6, 4), mat(i % 3 ? '#fbeec4' : '#e9c873', { rough: 0.6 }), false).at(Math.cos(a) * r, H + 0.001, Math.sin(a) * r).sc(0.004 + rnd() * 0.003, 0.0012, 0.004 + rnd() * 0.003));
+  }
+  for (let i = 0; i < 12; i++) {
+    const s = rnd() < 0.5 ? -1 : 1, a = s * TH, r = 0.03 + rnd() * 0.11, y = 0.01 + rnd() * (H - 0.02), n = [-Math.sin(a) * s, 0, Math.cos(a) * s];
+    w.add(mesh(sphere(6, 4), mat('#fbeec4', { rough: 0.6 }), false).at(Math.cos(a) * r - n[0] * 0.001 * -1, y, Math.sin(a) * r - n[2] * 0.001 * -1).sc(0.0035, 0.0035, 0.0035));
+  }
+  w.position = [-0.1, 0, 0]; w.rotation = [0, 0.25, 0];
+  lumps(g, ['#f6dc8f', '#f1cf76', '#fbe7a6'], 0.045, 34, 0.005, 5, 0.0072);
+  g.children.slice(1).forEach(n => { n.position = [n.position[0] + 0.1, n.position[1], n.position[2] + 0.08]; });
   return g;
 }
 // mozzarella (l'ingrediente intruso)

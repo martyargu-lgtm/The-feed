@@ -1,6 +1,6 @@
 // SCENA 5 – capi e accessori 3D (Fig. 1–7): cappelli, borse, magliette e top, pantaloni e gonne, scarpe.
 // Forme piatte e campiture come nelle illustrazioni, ma con volume: sagome estruse con i bordi arrotondati, cappelli al tornio.
-import { Node, mesh, mat, rbox, cylinder, sphere, lathe, tube, torus, Geometry, M4 } from './m3d.js';
+import { Node, mesh, mat, rbox, cylinder, sphere, lathe, tube, torus, disc, Geometry, M4 } from './m3d.js';
 
 // ---------- geometria: sagoma 2D (piano xy, senso antiorario) → solido con bordi arrotondati ----------
 function chaikin(pts, it = 2) {   // arrotonda gli spigoli; i punti con il terzo valore = 1 restano spigoli vivi
@@ -122,16 +122,122 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Mat
 const flat = (w, h, col, x, y, z = 0.018) => mesh(rbox(w, h, 0.006, 0.3), M(col)).at(x, y, z);
 
 // ---------- capi del gioco (Fig. 3–6) ----------
-export function teeRosa() { return garment('tee', '#d8ab9a', { detail: (g) => g.add(mesh(inflate([[-0.06, 0.0], [0, -0.055], [0.06, 0.0], [0, -0.02]], 0.006, 0.002, { smooth: 1 }), M('#b98d7d')).at(0, -0.004, 0.017)) }); }
+export function teeRosa() { return top3d('tee', '#d8ab9a', { trim: '#c79a89' }); }
 export function camiciaBianca() {
-  return garment('shirt', '#f7f0ea', { detail: (g) => {
-    g.add(flat(0.012, 0.56, '#e9dfd6', 0, -0.36));
-    for (const s of [-1, 1]) g.add(mesh(inflate([[0, -0.09], [s * 0.08, -0.03], [s * 0.07, 0.01], [0, -0.03]].map(p => s < 0 ? p : p), 0.008, 0.003, { smooth: 1 }), M('#efe5dc')).at(0, 0, 0.017));
-    for (let i = 0; i < 5; i++) g.add(mesh(sphere(8, 6), W('#d9cfc6')).at(0.012, -0.15 - i * 0.1, 0.021).sc(0.007));
+  return top3d('shirt', '#f7f0ea', { trim: '#efe5dc', detail: (g, { B }) => {
+    // abbottonatura, colletto a punta e bottoncini sul davanti
+    const strip = []; for (let i = 0; i <= 20; i++) { const y = -0.07 - i / 20 * 0.58; strip.push([0, y, B.frontZ(y) + 0.003]); }
+    g.add(mesh(tube(strip, 0.009, 4), M('#ece2d9')));
+    for (let i = 0; i < 5; i++) { const y = -0.13 - i * 0.11; g.add(mesh(sphere(8, 6), W('#d9cfc6')).at(0.0, y, B.frontZ(y) + 0.012).sc(0.0075, 0.0075, 0.004)); }
+    for (const s of [-1, 1]) g.add(mesh(inflate([[0, 0], [s * 0.075, 0.012], [s * 0.065, -0.07], [s * 0.012, -0.075]], 0.006, 0.0025, { smooth: 1 }), M('#efe5dc')).at(s * 0.005, 0.004, 0.05).rot(-0.55, 0, 0));
   } });
 }
-export function magliaVerde() { return garment('sweater', '#27a24b', { detail: (g) => { g.add(mesh(torus(0.065, 0.008, 24, 6, Math.PI), M('#1f8a3e')).at(0, 0.005, 0.013).rot(Math.PI / 2, 0, Math.PI)); g.add(flat(0.4, 0.03, '#1f8a3e', 0, -0.585)); } }); }
-export function canottaFucsia() { return garment('tank', '#ef44c9', { detail: (g) => g.add(mesh(inflate([[-0.07, 0.0], [0, -0.06], [0.07, 0.0], [0, -0.035]], 0.006, 0.002, { smooth: 1 }), M('#cf2fae')).at(0, -0.003, 0.017)) }); }
+export function magliaVerde() {
+  return top3d('sweater', '#27a24b', { trim: '#1f8a3e', detail: (g, { tm, P, B }) => {
+    // costine: in fondo al maglione e ai polsini
+    g.add(mesh(B.band(0.92, 0.995, 0.006), tm));
+    for (const sd of [-1, 1]) g.add(mesh(sleeveGeo(P, sd, 0.91, 0.995, 0.004), tm));
+  } });
+}
+export function canottaFucsia() { return top3d('tank', '#ef44c9', { trim: '#cf2fae' }); }
+// ---------- REVISIONE (30/11 bis): magliette, camicie, maglioni, canotte, abiti e pantaloni in 3D vero ----------
+// Stesso metodo delle gonne: corpo a sezioni ellittiche (appiattite, come un capo appeso), pieghe morbide che si aprono
+// verso l'orlo, maniche e gambe a tubo aperto (si vede l'interno), spalle che scendono verso le maniche, scollo aperto.
+const ring = (a, w, d, e = 0.8) => { const c = Math.cos(a), s = Math.sin(a); return [w * Math.sign(c) * Math.pow(Math.abs(c), e), d * Math.sign(s) * Math.pow(Math.abs(s), e)]; };
+const lerpP = (prof, t) => {   // profilo a tratti: [[t, valore], ...]
+  if (t <= prof[0][0]) return prof[0][1];
+  for (let i = 1; i < prof.length; i++) if (t <= prof[i][0]) { const [t0, v0] = prof[i - 1], [t1, v1] = prof[i], k = (t - t0) / (t1 - t0), e = k * k * (3 - 2 * k); return v0 + (v1 - v0) * e; }
+  return prof[prof.length - 1][1];
+};
+const TOPS = {
+  tee:     { len: 0.6,  w: [[0, 0.2], [0.3, 0.2], [0.65, 0.188], [1, 0.198]], neck: [0.072, 0.05], drop: 0.055, slope: 0.05, sleeve: { len: 0.19, r0: 0.08, r1: 0.074, ang: 0.95 }, folds: 7, fold: 0.012 },
+  shirt:   { len: 0.66, w: [[0, 0.2], [0.3, 0.2], [0.6, 0.19], [1, 0.2]], neck: [0.06, 0.045], drop: 0.07, slope: 0.05, sleeve: { len: 0.6, r0: 0.075, r1: 0.05, ang: 0.32 }, folds: 6, fold: 0.01 },
+  sweater: { len: 0.6,  w: [[0, 0.21], [0.3, 0.212], [0.85, 0.205], [1, 0.19]], neck: [0.07, 0.05], drop: 0.035, slope: 0.055, sleeve: { len: 0.62, r0: 0.085, r1: 0.058, ang: 0.28 }, folds: 8, fold: 0.012 },
+  tank:    { len: 0.45, w: [[0, 0.15], [0.25, 0.172], [0.7, 0.168], [1, 0.178]], neck: [0.1, 0.06], drop: 0.08, slope: 0.02, sleeve: null, folds: 7, fold: 0.01, straps: true },
+  dress:   { len: 1.0,  w: [[0, 0.14], [0.2, 0.165], [0.36, 0.15], [0.5, 0.2], [1, 0.31]], neck: [0.09, 0.055], drop: 0.08, slope: 0.02, sleeve: null, folds: 10, fold: 0.03, straps: true },
+  dressS:  { len: 1.02, w: [[0, 0.17], [0.2, 0.17], [0.37, 0.155], [0.55, 0.21], [1, 0.3]], neck: [0.07, 0.05], drop: 0.06, slope: 0.045, sleeve: { len: 0.13, r0: 0.075, r1: 0.078, ang: 1.05 }, folds: 10, fold: 0.028 },
+};
+const DEPTH = 0.5;   // profondità rispetto alla larghezza (capo appeso, non un cilindro)
+function topBody(P) {
+  const N = 40, Mr = 72, len = P.len;
+  const yTop = (a) => -P.slope * Math.pow(Math.abs(Math.cos(a)), 1.5);   // le spalle scendono verso le maniche
+  const body = loftGeo(N, Mr, (t, u) => {
+    const a = u * Math.PI * 2, w = lerpP(P.w, t), d = w * DEPTH;
+    const f = P.fold * Math.pow(t, 1.4), wav = Math.sin(a * P.folds + 0.4) + 0.35 * Math.sin(a * P.folds * 2 + 1.3);
+    const k = 1 + f * wav / w, [x, z] = ring(a, w * k, d * k);
+    const hem = t > 0.985 ? 0.005 * Math.sin(a * P.folds + 0.9) : 0;
+    return [x, yTop(a) * (1 - t) - len * t + hem, z];
+  }, true);
+  // spalle: dalla scollatura (davanti più bassa) al bordo alto del corpo
+  const [nw, nd] = P.neck, w0 = lerpP(P.w, 0), d0 = w0 * DEPTH;
+  const shoulder = loftGeo(8, Mr, (t, u) => {
+    const a = u * Math.PI * 2, [nx, nz] = ring(a, nw, nd, 1), [bx, bz] = ring(a, w0, d0);
+    const front = Math.max(0, Math.sin(a)), ny = 0.012 - P.drop * Math.pow(front, 2);
+    const e = t * t * (3 - 2 * t), y = ny + (yTop(a) - ny) * e + 0.012 * Math.sin(Math.PI * t);
+    return [nx + (bx - nx) * e, y, nz + (bz - nz) * e];
+  }, true);
+  // fascia (costine) che segue esattamente la sezione del corpo, un po' più larga
+  const band = (t0, t1, grow) => loftGeo(4, Mr, (tt, u) => { const t = t0 + (t1 - t0) * tt, a = u * Math.PI * 2, w = lerpP(P.w, t) + grow, [x, z] = ring(a, w, w * DEPTH); return [x, yTop(a) * (1 - t) - len * t, z]; }, true);
+  return { body, shoulder, band, neckY: (a) => 0.012 - P.drop * Math.pow(Math.max(0, Math.sin(a)), 2), frontZ: (y) => lerpP(P.w, Math.max(0, Math.min(1, -y / len))) * DEPTH };
+}
+function sleeveAxis(P, side) {
+  const S = P.sleeve, w0 = lerpP(P.w, 0);
+  return { S, ox: side * (w0 - S.r0 * 0.8), oy: -P.slope * 0.7 - S.r0 * 0.55, dx: side * Math.sin(S.ang), dy: -Math.cos(S.ang) };
+}
+function sleeveGeo(P, side, t0 = 0, t1 = 1, extra = 0) {
+  const { S, ox, oy, dx, dy } = sleeveAxis(P, side);
+  return loftGeo(16, 40, (tt, u) => {
+    const t = t0 + (t1 - t0) * tt;
+    const a = u * Math.PI * 2, r = S.r0 * (1 + 0.12 * (1 - Math.min(1, t * 4))) + (S.r1 - S.r0) * t + extra, wav = extra ? 0 : 0.006 * Math.pow(t, 1.2) * Math.sin(a * 5 + side);
+    const cx = ox + dx * S.len * t, cy = oy + dy * S.len * t;
+    // sezione perpendicolare all'asse della manica (appiattita come il corpo)
+    const px = -dy, py = dx, rr = r + wav, c = Math.cos(a) * rr, z = Math.sin(a) * rr * 0.62;
+    return [cx + px * c, cy + py * c, z];
+  }, true);
+}
+function top3d(kind, col, { trim = null, hang = true, detail = null } = {}) {
+  const P = TOPS[kind], g = new Node(), m = M(col, { rough: 0.82 }), tm = M(trim || shade(col, 0.88), { rough: 0.85 });
+  const B = topBody(P);
+  g.add(mesh(B.body, m)); g.add(mesh(B.shoulder, m));
+  if (P.sleeve) for (const sd of [-1, 1]) g.add(mesh(sleeveGeo(P, sd), m));
+  // bordino dello scollo
+  const [nw, nd] = P.neck, pts = [];
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, [x, z] = ring(a, nw, nd, 1); pts.push([x, B.neckY(a) + 0.002, z]); }
+  g.add(mesh(tube(pts, 0.0055, 6), tm));
+  // l'interno del capo visto dallo scollo (più scuro: dà profondità)
+  g.add(mesh(disc(1, 40), M(shade(col, 0.62), { rough: 0.95 }), false).at(0, B.neckY(Math.PI / 2) * 0.5 - 0.012, 0).sc(nw * 0.96, 1, nd * 0.96));
+  if (P.straps) for (const sd of [-1, 1]) g.add(mesh(tube([[sd * (nw + 0.004), 0.004, -nd * 0.55], [sd * (nw + 0.01), 0.016, 0], [sd * (nw + 0.004), 0.004, nd * 0.6]], 0.008, 8), m).sc(1, 0.7, 1));
+  g.frontZ = B.frontZ; g.P = P;
+  detail?.(g, { m, tm, B, P });
+  if (hang) g.add(hanger(P.sleeve ? 0.17 : 0.15, 0.0, false));
+  return g;
+}
+// pantaloni: fascia in vita, bacino, due gambe a tubo con pieghe verso l'orlo
+const PANTS = {
+  wide:     { len: 1.02, hip: 0.18, r: [[0, 0.095], [0.5, 0.108], [1, 0.125]], spread: 0.075, folds: 6, fold: 0.01 },
+  flare:    { len: 1.0,  hip: 0.17, r: [[0, 0.092], [0.55, 0.068], [1, 0.12]], spread: 0.04, folds: 5, fold: 0.008 },
+  straight: { len: 1.0,  hip: 0.17, r: [[0, 0.092], [0.5, 0.082], [1, 0.08]], spread: 0.02, folds: 5, fold: 0.006 },
+};
+function pants3d(kind, col, { band = null, hang = true, detail = null } = {}) {
+  const P = PANTS[kind], g = new Node(), m = M(col, { rough: 0.85 }), bm = M(band || shade(col, 0.88), { rough: 0.85 });
+  const HIP_Y = -0.27;
+  g.add(mesh(loftGeo(14, 64, (t, u) => {   // bacino: dalla vita all'inforcatura
+    const a = u * Math.PI * 2, w = P.hip * (1 - 0.12 * t * t), [x, z] = ring(a, w, w * 0.62);   // si stringe sotto e sparisce dentro le gambe
+    return [x, 0.03 + (HIP_Y - 0.02 - 0.03) * t, z];
+  }, true), m));
+  for (const sd of [-1, 1]) g.add(mesh(loftGeo(40, 40, (t, u) => {
+    const a = u * Math.PI * 2, r = lerpP(P.r, t) * (0.72 + 0.28 * Math.min(1, t / 0.13)), cx = sd * (P.hip * 0.5 + P.spread * t), y = HIP_Y + 0.1 - (P.len + HIP_Y + 0.1) * t;
+    const f = P.fold * Math.pow(t, 1.3) * (Math.sin(a * P.folds + sd) + 0.4 * Math.sin(a * P.folds * 2 + 0.6));
+    const hem = t > 0.985 ? 0.004 * Math.sin(a * P.folds + 1.1) : 0;
+    return [cx + Math.cos(a) * (r + f), y + hem, Math.sin(a) * (r + f) * 0.72];
+  }, true), m));
+  g.add(mesh(cylinder(P.hip + 0.006, P.hip + 0.006, 0.045, 64, false), bm).at(0, 0.008, 0).sc(1, 1, 0.64));   // cintura
+  g.add(mesh(sphere(10, 8), W(shade(col, 0.7))).at(0, 0.03, P.hip * 0.64 + 0.006).sc(0.009));
+  detail?.(g, { m, bm, P, HIP_Y });
+  if (hang) g.add(hanger(0.16, 0.05, true));
+  return g;
+}
+
 // ---------- gonne in 3D vero (revisione 30/11): corpo a tronco di cono con pieghe morbide che si aprono verso l'orlo,
 // orlo leggermente ondulato, cintura in vita, interno visibile sotto l'orlo; appese alla gruccia con le pinze ----------
 function skirtGeo({ len, rw, rh, depth = 0.72, folds = 9, fold = 0.018, flare = 1, n = 72, m = 28 }) {
@@ -160,19 +266,33 @@ function skirt3d(col, { len, rw = 0.15, rh, folds, fold, flare, band }) {
   return g;
 }
 export function gonnaAzzurra() { return skirt3d('#ccf0f1', { len: 0.52, rh: 0.3, folds: 8, fold: 0.032, flare: 0.85, band: '#b2e0e3' }); }
-export function pantaloneMarrone() { return garment('wide', '#a97c6c', { detail: (g) => { g.add(flat(0.36, 0.035, '#97695a', 0, 0.01)); g.add(flat(0.006, 0.72, '#97695a', -0.11, -0.6)); g.add(flat(0.006, 0.72, '#97695a', 0.11, -0.6)); } }); }
-export function jeansZampa() { return garment('flare', '#4e7ea8', { detail: (g) => { g.add(flat(0.33, 0.035, '#3f6b92', 0, 0.01)); for (const s of [-1, 1]) { g.add(flat(0.005, 0.86, '#6f9bc2', s * 0.1, -0.55)); g.add(mesh(inflate([[0, 0], [s * 0.1, -0.02], [s * 0.12, -0.09]].map(p => p), 0.004, 0.0015, { smooth: 1 }), M('#3f6b92')).at(s * 0.02, -0.03, 0.017)); } } }); }
+export function pantaloneMarrone() {
+  return pants3d('wide', '#a97c6c', { band: '#97695a', detail: (g, { P, HIP_Y }) => {
+    // piega stirata sul davanti di ogni gamba
+    for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, r = lerpP(P.r, t); pts.push([sd * (P.hip * 0.5 + P.spread * t), HIP_Y + 0.1 - (P.len + HIP_Y + 0.1) * t, r * 0.72 + 0.001]); } g.add(mesh(tube(pts, 0.0028, 4), M('#97695a'))); }
+  } });
+}
+export function jeansZampa() {
+  return pants3d('flare', '#4e7ea8', { band: '#3f6b92', detail: (g, { P, HIP_Y }) => {
+    // cuciture laterali chiare e tasche davanti
+    for (const sd of [-1, 1]) {
+      const pts = []; for (let i = 0; i <= 18; i++) { const t = i / 18, r = lerpP(P.r, t); pts.push([sd * (P.hip * 0.5 + P.spread * t + r * 0.98), HIP_Y + 0.1 - (P.len + HIP_Y + 0.1) * t, 0]); }
+      g.add(mesh(tube(pts, 0.0025, 4), M('#7ea6cb')));
+      g.add(mesh(tube([[sd * 0.06, -0.012, P.hip * 0.6], [sd * 0.1, -0.07, P.hip * 0.56], [sd * 0.155, -0.09, P.hip * 0.4]], 0.0028, 4, 8), M('#7ea6cb')));
+    }
+  } });
+}
 export function gonnaGialla() { return skirt3d('#f1dc52', { len: 0.8, rh: 0.34, folds: 11, fold: 0.034, flare: 1.15, band: '#ddc63b' }); }
 // capi appesi negli espositori del negozio (Fig. 1)
 export const RACK_ITEMS = {
-  grigi: () => garment('straight', '#4b4644'),
-  abitoCipria: () => garment('dress', '#e2b0a0'),
-  blusa: () => garment('shirt', '#f8f1ec'),
-  cammello: () => garment('wide', '#a77c6c'),
-  camicia: () => garment('shirt', '#faf4ef'),
-  abitoBeige: () => garment('dressS', '#ead2c4'),
-  teeRosa: () => garment('tee', '#d8a798'),
-  abitoMarrone: () => garment('dress', '#6e5752'),
+  grigi: () => pants3d('straight', '#4b4644'),
+  abitoCipria: () => top3d('dress', '#e2b0a0'),
+  blusa: () => top3d('shirt', '#f8f1ec'),
+  cammello: () => pants3d('wide', '#a77c6c'),
+  camicia: () => top3d('shirt', '#faf4ef'),
+  abitoBeige: () => top3d('dressS', '#ead2c4'),
+  teeRosa: () => top3d('tee', '#d8a798'),
+  abitoMarrone: () => top3d('dress', '#6e5752'),
 };
 
 // ---------- cappelli ----------

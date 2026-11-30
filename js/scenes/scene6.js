@@ -541,8 +541,8 @@ async function openDoor(ctx) {
   });
   await wait(500);
   await tween(900, (e) => { room.level.doorLeaf.rotation = [0, 1.55 * e, 0]; });
-  // Matilde entra (scivola dentro, senza camminata) e si presenta
-  await slide(ma, S.matildeOut, S.matildeIn, room.avatar.root.position, ctx.anims, 1000);
+  // REVISIONE (30/11 bis): Matilde entra CAMMINANDO verso la protagonista (passi veri, non scivola) e si presenta
+  await walkIn(ma, S.matildeOut, S.matildeIn, ctx.anims, 0.75);
   standAt(ctx, ma, S.matildeIn, -Math.PI / 2);
   // si guardano, girate un po' verso l'inquadratura
   turnHalf(ma, room.avatar.root.position, room.camera.position, 0.4); turnHalf(room.avatar, ma.root.position, room.camera.position, 0.45);
@@ -550,6 +550,20 @@ async function openDoor(ctx) {
   await t.say(ma, MATILDE, 'Piacere, Matilde! Finalmente ci conosciamo!');
   await t.say(room.avatar, me(), `Piacere mio, ${state.name || ''}!`);
   t.close();
+}
+// camminata di un personaggio da un punto all'altro: si gira nella direzione del passo, rallenta e si ferma
+function walkIn(a, from, to, anims, speed = 0.8) {
+  a.root.visible = true; a.root.position = from.slice();
+  return new Promise((res) => {
+    const f = (dt) => {
+      const p = a.root.position, dx = to[0] - p[0], dz = to[2] - p[2], d = Math.hypot(dx, dz);
+      if (d < 0.02) { a.walk = Math.max(0, a.walk - dt * 6); if (a.walk <= 0) { anims.delete(f); res(); } return; }
+      a.walk += (1 - a.walk) * Math.min(1, dt * 6);
+      const s = Math.min(d, speed * dt * (0.4 + 0.6 * Math.min(1, d / 0.25)));
+      a.root.position = [p[0] + dx / d * s, 0, p[2] + dz / d * s]; a.root.rotation = [0, Math.atan2(dx, dz), 0];
+    };
+    anims.add(f);
+  });
 }
 // ---------- Fig. 12: la nonna chiama a tavola ----------
 async function readyAtTable(ctx) {
@@ -638,9 +652,8 @@ async function lauraIntro(ctx) {
 }
 // Focus: abitudini alimentari e convivialità. REVISIONE: una sola domanda per schermata (CONTINUA dopo ognuna).
 const QUIZ = [
-  { key: 'chiPrepara', title: 'Chi prepara più spesso i pasti che mangi?', opts: ['Li preparo quasi sempre io', 'Li preparo io qualche volta', 'Spesso li prepara qualcun altro', 'Non li preparo quasi mai'] },
+  { key: 'chiPrepara', title: 'Quanto spesso prepari personalmente i pasti che mangi?', opts: ['Sempre', 'Spesso', 'Raramente', 'Mai'] },
   { key: 'cenaFamiglia', title: 'Con quale frequenza ceni insieme ai tuoi familiari?', opts: ['Tutti i giorni', '3-4 volte alla settimana', '1-2 volte alla settimana', 'Raramente'] },
-  { key: 'preparazione', title: 'Quanto spesso partecipi alla preparazione dei pasti in casa?', opts: ['Quasi sempre', 'Spesso', 'Qualche volta', 'Quasi mai'] },
 ];
 async function quizPart({ hud, onDone }) {
   let q;

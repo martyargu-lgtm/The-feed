@@ -104,9 +104,9 @@ async function phonePart({ bindRoom }) {
     { id: 'negozio', label: 'Sì, vengo con te!' },
   ]);
   setFlag('scena5.scelta', choice);
-  await wait(900);
-  await phone.drop();
-  ticks.clear(); room.extraTick = null;
+  // REVISIONE (30/11 bis): niente schermata con l'avatar in piedi dopo il messaggio: il telefono resta davanti
+  // e si passa subito alla scena successiva (la dissolvenza in bianco toglie il telefono)
+  await wait(700);
   return choice;
 }
 
@@ -116,6 +116,13 @@ const ONLINE_CATS = [   // nomi del menu come nelle schermate; gli stessi capi d
   { key: 'cappello', name: 'Cappelli' }, { key: 'borsa', name: 'Accessori' },
 ];
 const LIVING_BACK = { pos: [-2.2, 1.6, 2.6], target: [1.4, 0.9, -0.6], fov: 55 };   // il salotto sfocato dietro al telefono
+// commento di Giulia sull'outfit: stessi criteri e stesse frasi nello shopping online e in negozio con Giorgia
+export function verdictLine(v) {
+  const G = g('Girl', 'Boy', 'Bestie'), gl = g('girl', 'boy', 'bestie');
+  return v.giudizio === 'clean' ? `${G}, adoro! Questo look è perfettamente in linea con lo stile Clean Girl!`
+    : v.giudizio === 'non clean' ? `Mmh, ${gl}... che gusti tremendi che hai!`
+    : `Potevi fare meglio ${G}, ma comunque non male!`;
+}
 export function onlineVerdict(sel) {
   const ids = Object.values(sel), cg = ids.filter(id => ITEM[id].cg).length, non = ids.length - cg;
   return { cg, non, giudizio: cg > non ? 'clean' : cg < non ? 'non clean' : 'pari' };
@@ -149,10 +156,7 @@ async function onlineShopping({ hud, controls, bindRoom }) {
   const v = onlineVerdict(sel);
   setFlag('scena5.online', { ...sel, cleanGirl: v.cg, totale: Object.keys(sel).length, giudizio: v.giudizio });   // in questo percorso le barre non cambiano
   // [COMPARE GIULIA – VALUTAZIONE OUTFIT]
-  const G = g('Girl', 'Boy', 'Bestie'), gl = g('girl', 'boy', 'bestie');
-  const line = v.giudizio === 'clean' ? `${G}, adoro! Questo look è perfettamente in linea con lo stile Clean Girl!`
-    : v.giudizio === 'non clean' ? `Mmh, ${gl}... che gusti tremendi che hai!`
-    : `Potevi fare meglio ${G}, ma comunque non male!`;
+  const line = verdictLine(v);
   const t2 = new GiuliaTalk(ui());
   await t2.enter();
   await t2.say(line, 1);
@@ -399,9 +403,12 @@ async function sharePart(ctx) {
   const { room, hud } = ctx;
   hideCast(ctx, true); glEl().classList.add('blur'); room.shot = { ...BACKDROP, snap: true };
   const outfit = ctx.outfit, cg = Object.values(outfit).filter(id => ITEM[id].cg).length, band = outfitBand(cg);
-  // Giulia suggerisce di condividere il look
+  // REVISIONE (30/11 bis): prima Giulia valuta l'outfit (stessa logica dello shopping online), poi suggerisce di condividerlo
   const talk = new GiuliaTalk(ui());
   await talk.enter();
+  const v = onlineVerdict(outfit);
+  setFlag('scena5.giudizio', v.giudizio);
+  await talk.say(verdictLine(v), v.giudizio === 'clean' ? 3 : 1);
   await talk.say(`Dai ${g('girl', 'boy', 'bestie')}, non dimenticare di condividere il tuo look sui social! È importante mostrare ${g('alle altre', 'agli altri', 'agli altri')} il tuo stile e vedere cosa ne pensano.`, 1);
   talk.node.classList.add('s4-out'); await wait(350); talk.remove();
   // anteprima del look sul telefono: i capi scelti in un flat lay 3D, PUBBLICA / NON PUBBLICARE

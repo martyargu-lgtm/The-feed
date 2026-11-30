@@ -137,7 +137,7 @@ export class FaceFX {
   screenZones(svg, camera) {
     const list = this.zones.filter(z => !z.done);
     if (!list.length || !this.hz) { if (svg.innerHTML) svg.innerHTML = ''; this.scrEll = []; return; }
-    const pulse = 1 + 0.03 * Math.sin(this.t * 4);
+    const pulse = 1;   // REVISIONE (30/11 bis): ovali fermi, nessuna animazione
     const eyes = list.some(z => z.id === 'occhioS' || z.id === 'occhioD') ? this.eyeZones(camera) : null;
     const vp = camera.matrices(1920 / 1080).vp;
     this.scrEll = list.map(z => {
@@ -152,7 +152,7 @@ export class FaceFX {
     svg.innerHTML = grid + this.scrEll.map(q => {
       const rx = q.rx * pulse, ry = q.ry * pulse;
       return `<ellipse cx="${q.c.x}" cy="${q.c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="6"/>` +
-        `<ellipse cx="${q.c.x}" cy="${q.c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="#e24a74" stroke-width="3.5" stroke-dasharray="11 8" stroke-dashoffset="${-this.dash * 1.2}"/>`;
+        `<ellipse cx="${q.c.x}" cy="${q.c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="#c4c4c4" stroke-width="3.5" stroke-dasharray="11 8"/>`;
     }).join('');
   }
   // profondità del viso in un punto (dalla griglia delle altezze)
@@ -169,14 +169,14 @@ export class FaceFX {
   // ---- schiuma / scrub ----
   dollop(x, y, scrub) {   // deposito iniziale del prodotto
     const [px, py] = this.px(x, y);
-    this.bubbles(px, py, scrub ? 14 : 22, scrub ? 0.45 : 0.95, scrub ? 8 : 26);   // revisione 30/11: più schiuma del detergente
+    this.bubbles(px, py, scrub ? 14 : 14, scrub ? 0.45 : 0.9, scrub ? 8 : 10);   // all'inizio poca schiuma: cresce strofinando
     if (scrub) this.addGrains(px, py, 10, 12);
     this.dirty = true;
   }
-  bubbles(px, py, r, a, n) {
+  bubbles(px, py, r, a, n, size = 1) {
     const g = this.fctx;
     for (let i = 0; i < n; i++) {
-      const ang = Math.random() * 6.283, d = Math.random() * r, bx = px + Math.cos(ang) * d, by = py + Math.sin(ang) * d, br = (a > 0.6 ? 4 : 3) + Math.random() * (a > 0.6 ? 8 : 6);
+      const ang = Math.random() * 6.283, d = Math.random() * r, bx = px + Math.cos(ang) * d, by = py + Math.sin(ang) * d, br = ((a > 0.6 ? 4 : 3) + Math.random() * (a > 0.6 ? 8 : 6)) * size;
       const gr = g.createRadialGradient(bx - br * 0.3, by - br * 0.3, 0, bx, by, br);
       gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.75, `rgba(250,250,255,${a * 0.85})`); gr.addColorStop(1, `rgba(225,232,240,${a * 0.5})`);
       g.fillStyle = gr; g.beginPath(); g.arc(bx, by, br, 0, 6.283); g.fill();
@@ -188,7 +188,14 @@ export class FaceFX {
     const z = this.zoneAt(x, y, 1.5);
     if (!z) return null;
     const [px, py] = this.px(x, y);
-    this.bubbles(px, py, scrub ? 12 : 17, scrub ? 0.4 : 0.92, scrub ? 2 : 7);
+    if (scrub) this.bubbles(px, py, 12, 0.4, 2);
+    else {
+      // REVISIONE (30/11 bis): più si strofina, più schiuma — cresce in quantità, ampiezza e dimensione delle bolle
+      const k = z.prog, Zp = this.zonePx(z.id);
+      this.bubbles(px, py, 14 + 26 * k, 0.9, Math.round(5 + 16 * k), 1 + 0.9 * k);
+      const extra = Math.round(1 + 9 * k);   // la schiuma si allarga su tutta la zona tratteggiata
+      for (let i = 0; i < extra; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * (0.55 + 0.6 * k); this.bubbles(Zp.cx + Math.cos(a) * Zp.rx * d, Zp.cy + Math.sin(a) * Zp.ry * d, 8 + 14 * k, 0.88, 2, 1 + k); }
+    }
     if (scrub) {
       for (const gq of this.grains) { const d = Math.hypot(gq.x - px, gq.y - py); if (d < 18) { const a = Math.random() * 6.283; gq.x += Math.cos(a) * 3; gq.y += Math.sin(a) * 3; } }
       if (Math.random() < 0.3) this.addGrains(px, py, 10, 2);
@@ -251,10 +258,12 @@ export class FaceFX {
       const Z = this.zonePx(l.zone), t = l.t;
       const spread = Math.min(1, 0.25 + t / 0.9), e = 1 - Math.pow(1 - spread, 3);
       const wob = 1 + 0.06 * Math.sin(t * 9) * Math.max(0, 1 - t);
-      const a = t < 1.1 ? 0.85 * l.thick : Math.max(0.05, 0.85 * l.thick - (t - 1.1) * 0.5);
+      // REVISIONE (30/11 bis): i prodotti si assorbono DEL TUTTO (solo scrub e detergente si risciacquano)
+      const a = t < 1.1 ? 0.85 * l.thick : Math.max(0, 0.85 * l.thick * (1 - (t - 1.1) / 1.9));
+      if (a <= 0 && t > 3) continue;
       blob(Z.cx, Z.cy, Z.rx * e * wob, Z.ry * e / wob, l.col, a);
       if (t < 2.4) blob(Z.cx - Z.rx * 0.25, Z.cy - Z.ry * 0.3, Z.rx * 0.35 * e, Z.ry * 0.22 * e, '#ffffff', l.sheen * Math.max(0.15, 1 - t / 2.4));   // riflesso lucido
-      else blob(Z.cx - Z.rx * 0.2, Z.cy - Z.ry * 0.25, Z.rx * 0.3, Z.ry * 0.18, '#ffffff', 0.12 * l.sheen);
+      else if (t < 3) blob(Z.cx - Z.rx * 0.2, Z.cy - Z.ry * 0.25, Z.rx * 0.3, Z.ry * 0.18, '#ffffff', 0.12 * l.sheen * (3 - t) / 0.6);
     }
     g.drawImage(this.foam, 0, 0);
     for (const q of this.grains) { g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, q.s, 0, 6.283); g.fill(); }
@@ -272,27 +281,39 @@ export class FaceFX {
   }
   drawOutcome(blob, k) {
     const g = this.ctx, Z = (id) => this.zonePx(id), o = this.outcome;
-    if (o === 'irritazione') {   // rossori (come Fig. 10)
-      const red = '#e8786b';
-      const f = Z('fronte'); blob(f.cx - f.rx * 0.35, f.cy - f.ry * 0.1, f.rx * 0.38, f.ry * 0.7, red, 0.62 * k);
-      for (const id of ['guanciaS', 'guanciaD']) { const c = Z(id); blob(c.cx, c.cy, c.rx * 1.05, c.ry * 0.85, red, 0.66 * k); blob(c.cx + c.rx * 0.3, c.cy + c.ry * 0.2, c.rx * 0.6, c.ry * 0.6, '#d9584f', 0.3 * k); }
-      const m = Z('mento'); blob(m.cx, m.cy, m.rx * 0.95, m.ry * 1.1, red, 0.7 * k);
-      const n = Z('naso'); blob(n.cx, n.cy + n.ry * 0.3, n.rx * 1.1, n.ry * 0.7, red, 0.6 * k);
-      g.save(); g.globalAlpha = 0.6 * k; g.fillStyle = '#c94a45';
-      for (let i = 0; i < 26; i++) { const c = Z(i % 2 ? 'guanciaS' : 'guanciaD'), a = i * 2.4, d = (i % 5) / 5; g.beginPath(); g.arc(c.cx + Math.cos(a) * c.rx * d, c.cy + Math.sin(a) * c.ry * d, 1.6, 0, 6.283); g.fill(); }
-      g.restore();
+    // REVISIONE (30/11 bis): reazioni della pelle morbide e sfumate (gradienti gaussiani + sfocatura), niente segni netti
+    const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+    const soft = (cx, cy, rx, ry, col, a) => {
+      if (a <= 0 || rx <= 0 || ry <= 0) return;
+      g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
+      const c = rgb(col), gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      [[0, 1], [0.25, 0.86], [0.5, 0.52], [0.72, 0.22], [0.88, 0.07], [1, 0]].forEach(([p, v]) => gr.addColorStop(p, `rgba(${c},${(a * v).toFixed(3)})`));
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 6.283); g.fill(); g.restore();
+    };
+    const blur = Math.max(2, Math.round(this.W / 160));
+    g.save(); g.filter = `blur(${blur}px)`;
+    if (o === 'irritazione') {   // rossori diffusi (come Fig. 10), sfumati nella pelle
+      const red = '#e3786d', deep = '#d4605a';
+      const f = Z('fronte'); soft(f.cx - f.rx * 0.3, f.cy - f.ry * 0.05, f.rx * 0.6, f.ry * 0.95, red, 0.58 * k); soft(f.cx + f.rx * 0.35, f.cy + f.ry * 0.1, f.rx * 0.4, f.ry * 0.7, red, 0.36 * k);
+      for (const id of ['guanciaS', 'guanciaD']) { const c = Z(id); soft(c.cx, c.cy, c.rx * 1.35, c.ry * 1.15, red, 0.7 * k); soft(c.cx + c.rx * 0.15, c.cy + c.ry * 0.15, c.rx * 0.75, c.ry * 0.7, deep, 0.34 * k); }
+      const m = Z('mento'); soft(m.cx, m.cy, m.rx * 1.25, m.ry * 1.3, red, 0.62 * k);
+      const n = Z('naso'); soft(n.cx, n.cy + n.ry * 0.75, n.rx * 0.85, n.ry * 0.6, red, 0.38 * k);   // solo la punta del naso
+      // piccoli puntini di irritazione, appena accennati e sfumati
+      for (let i = 0; i < 18; i++) { const c = Z(i % 2 ? 'guanciaS' : 'guanciaD'), a = i * 2.4, d = 0.15 + (i % 5) / 6; soft(c.cx + Math.cos(a) * c.rx * d, c.cy + Math.sin(a) * c.ry * d, Math.max(3, c.rx * 0.09), Math.max(3, c.rx * 0.09), deep, 0.45 * k); }
     } else if (o === 'secca') {   // pelle spenta e secca
-      g.save(); g.globalAlpha = 0.22 * k; g.fillStyle = '#c9b6aa'; g.fillRect(0, 0, this.W, this.H); g.restore();
-      for (const id of ['fronte', 'guanciaS', 'guanciaD', 'mento']) { const c = Z(id); blob(c.cx, c.cy, c.rx, c.ry, '#e6d6cc', 0.45 * k); }
-      g.save(); g.globalAlpha = 0.7 * k; g.strokeStyle = '#fff6ef'; g.lineWidth = 1.4; g.lineCap = 'round';
+      g.save(); g.globalAlpha = 0.16 * k; g.fillStyle = '#c9b6aa'; g.fillRect(0, 0, this.W, this.H); g.restore();
+      for (const id of ['fronte', 'guanciaS', 'guanciaD', 'mento']) { const c = Z(id); soft(c.cx, c.cy, c.rx * 1.2, c.ry * 1.2, '#eadcd2', 0.5 * k); }
+      // pellicine: tratti chiari, sottili e sfumati
+      g.globalAlpha = 0.4 * k; g.strokeStyle = '#fff6ef'; g.lineWidth = 1.6; g.lineCap = 'round';
       for (const id of ['fronte', 'guanciaS', 'guanciaD', 'mento', 'naso']) { const c = Z(id); for (let i = 0; i < 9; i++) { const a = i * 2.1 + c.cx, x = c.cx + Math.cos(a) * c.rx * 0.7 * ((i % 3 + 1) / 3), y = c.cy + Math.sin(a) * c.ry * 0.7 * ((i % 3 + 1) / 3); g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 2, y - 1.5); g.stroke(); } }
-      g.restore();
+      g.globalAlpha = 1;
     } else if (o === 'oleosa') {  // lucida: riflessi sulla zona T e sulle guance
-      for (const id of ['fronte', 'naso', 'mento', 'guanciaS', 'guanciaD']) { const c = Z(id); blob(c.cx, c.cy, c.rx * 0.95, c.ry * 0.9, '#f3d9b4', 0.35 * k); blob(c.cx - c.rx * 0.2, c.cy - c.ry * 0.25, c.rx * 0.5, c.ry * 0.3, '#ffffff', 0.7 * k); }
+      for (const id of ['fronte', 'naso', 'mento', 'guanciaS', 'guanciaD']) { const c = Z(id); soft(c.cx, c.cy, c.rx * 0.95, c.ry * 0.9, '#f3d9b4', 0.35 * k); soft(c.cx - c.rx * 0.2, c.cy - c.ry * 0.25, c.rx * 0.5, c.ry * 0.3, '#ffffff', 0.7 * k); }
     } else if (o === 'equilibrata') {  // luminosa e idratata
       g.save(); g.globalAlpha = 0.12 * k; g.fillStyle = '#fff1e8'; g.fillRect(0, 0, this.W, this.H); g.restore();
-      for (const id of ['fronte', 'guanciaS', 'guanciaD', 'naso']) { const c = Z(id); blob(c.cx - c.rx * 0.15, c.cy - c.ry * 0.3, c.rx * 0.55, c.ry * 0.3, '#ffffff', 0.38 * k); }
-      for (const id of ['guanciaS', 'guanciaD']) { const c = Z(id); blob(c.cx, c.cy + c.ry * 0.2, c.rx * 0.8, c.ry * 0.7, '#f4a3a0', 0.2 * k); }
+      for (const id of ['fronte', 'guanciaS', 'guanciaD', 'naso']) { const c = Z(id); soft(c.cx - c.rx * 0.15, c.cy - c.ry * 0.3, c.rx * 0.55, c.ry * 0.3, '#ffffff', 0.38 * k); }
+      for (const id of ['guanciaS', 'guanciaD']) { const c = Z(id); soft(c.cx, c.cy + c.ry * 0.2, c.rx * 0.8, c.ry * 0.7, '#f4a3a0', 0.2 * k); }
     }
+    g.restore();
   }
 }

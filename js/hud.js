@@ -50,7 +50,7 @@ export class HUD {
       card.querySelector('.cap').textContent = mo.who;
       let url = this.polCache.get(id);
       if (!url) {
-        try { const cv = await selfieCanvas(state.avatar, mo.friend, 360); url = cv.toDataURL('image/png'); this.polCache.set(id, url); } catch (e) { continue; }
+        try { const cv = await selfieCanvas(state.avatar, mo.friend, 360, state.polBg?.[id]); url = cv.toDataURL('image/png'); this.polCache.set(id, url); } catch (e) { continue; }
       }
       if (!m.isConnected) return;
       card.querySelector('.pic').innerHTML = `<img src="${url}" alt="Selfie con ${mo.who}">`;

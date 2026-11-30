@@ -225,7 +225,7 @@ function chooseProducts() {
   return new Promise((done) => {
     const s = el(`<div class="screen sel-screen">
       <h1 class="title as-prompt">Scegli i prodotti che vuoi utilizzare nella tua routine!</h1>
-      <div class="sel-how"><span><i>1</i>Un tocco: scopri il prodotto</span><span><i>2</i>Due tocchi: selezionalo</span></div>
+      <div class="sel-how"><span>Un tocco: scopri il prodotto</span><span>Due tocchi: selezionalo</span></div>
       <div class="sel-grid">${GRID.map(id => `<div class="pcard" data-id="${id}"></div>`).join('')}</div>
       <button class="btn ghost">CONFERMA</button></div>`);
     ui().appendChild(s);

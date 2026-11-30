@@ -327,7 +327,9 @@ function croissant(col = '#efb15b') {
 }
 const white = () => mat('#ffffff', { rough: 0.35, spec: 0.25, shin: 50 });
 // piatti BIANCHI (#FFFFFF) ben visibili sul tavolo nero: fondo pieno, bordo rialzato, visibili da ogni lato
-const plateMat = () => mat('#ffffff', { rough: 0.35, spec: 0.25, shin: 50, double: true });
+// colore dei piatti: bianco nel bar; grigio nel questionario (foodModel(id, { plate: '#…' }))
+let PLATE_COL = null;
+const plateMat = () => PLATE_COL ? mat(PLATE_COL, { rough: 0.32, spec: 0.35, shin: 60, double: true }) : mat('#ffffff', { rough: 0.35, spec: 0.25, shin: 50, double: true });
 function plate(r = 0.09) {
   const g = new Node();
   g.add(mesh(cylinder(r * 0.72, r * 0.68, 0.006, 32), plateMat()));
@@ -341,14 +343,18 @@ function saucer() {
   return g;
 }
 // ogni modello ha: node (radice) e edible (parti che si consumano mangiando)
-export function foodModel(id) {
+export function foodModel(id, { plate: plateCol = null } = {}) {
+  PLATE_COL = plateCol;
+  try { return foodModelIn(id, !!plateCol); } finally { PLATE_COL = null; }
+}
+function foodModelIn(id, onPlate) {
   const g = new Node(), edible = [];
   const E = (n) => { edible.push(n); return n; };
   if (id === 'cappuccino' || id === 'caffe') {
     const big = id === 'cappuccino', r = big ? 0.045 : 0.03, h = big ? 0.07 : 0.05;
     g.add(saucer());
     g.add(mesh(lathe([[0, 0], [r * 0.7, 0], [r, h * 0.85], [r * 1.02, h]], 24), white()).at(0, 0.008, 0));
-    g.add(mesh(torus(h * 0.28, 0.005, 14, 6, Math.PI), white()).at(r * 0.98, 0.008 + h * 0.5, 0).rot(Math.PI / 2, 0, -Math.PI / 2));
+    // revisione 30/11 bis: tazze senza manico
     const liq = E(new Node().at(0, 0.008 + h * 0.86, 0)); g.add(liq);
     liq.add(mesh(disc(r * 0.93, 24), mat(big ? '#f3e2c6' : '#5a3420', { rough: 0.5 }), false));
     if (big) { liq.add(mesh(disc(r * 0.45, 20), mat('#c48a58'), false).at(0, 0.001, 0).sc(1, 1, 0.8)); }
@@ -356,10 +362,10 @@ export function foodModel(id) {
     g.add(saucer());
     g.add(mesh(lathe([[0, 0], [0.034, 0], [0.04, 0.085], [0.041, 0.09]], 24), mat('#d9eef5', { opacity: 0.55, rough: 0.1, spec: 0.5, shin: 80, double: true })).at(0, 0.008, 0));
     const liq = E(mesh(cylinder(0.036, 0.032, 0.06, 20), mat('#e9b65a', { opacity: 0.85 })).at(0, 0.012, 0)); g.add(liq);
-    g.add(mesh(torus(0.025, 0.005, 14, 6, Math.PI), mat('#d9eef5', { opacity: 0.6 })).at(0.04, 0.055, 0).rot(Math.PI / 2, 0, -Math.PI / 2));
     g.add(mesh(tube([[0.0, 0.09, 0], [0.03, 0.1, 0.01], [0.05, 0.06, 0.03]], 0.0012, 4, 6), mat('#ffffff'), false));
     g.add(mesh(rbox(0.022, 0.026, 0.003, 0.2), mat('#f6cf73')).at(0.05, 0.05, 0.032));
   } else if (id === 'succo') {
+    if (onPlate) g.add(saucer().at(0, -0.005, 0));   // nel questionario anche il succo sta su un piattino
     g.add(mesh(lathe([[0, 0], [0.03, 0], [0.036, 0.12], [0.037, 0.125]], 24), mat('#e8f3f7', { opacity: 0.45, rough: 0.1, spec: 0.5, shin: 80, double: true })));
     const liq = E(mesh(cylinder(0.033, 0.029, 0.1, 20), mat('#f5a23a', { opacity: 0.92 })).at(0, 0.004, 0)); g.add(liq);
     g.add(mesh(cylinder(0.03, 0.03, 0.008, 20, true), mat('#f7b04a')).at(0.03, 0.115, 0).rot(Math.PI / 2, 0, 0.3).sc(1, 1, 1));

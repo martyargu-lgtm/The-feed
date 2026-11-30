@@ -11,7 +11,7 @@ import { Avatar3D, homeLook } from '../avatar3d.js';
 import { Node, mesh, mat, rbox, cylinder, sphere, hexLin } from '../m3d.js';
 import { Stage3D, screenPoint, facingMatrix } from '../overlay3d.js';
 import { GiuliaTalk, typewriter } from '../dialogue.js';
-import { SelfieBust, Bust, bustImage } from '../bust.js';
+import { SelfieBust, Bust, bustImage, sceneBackdrop } from '../bust.js';
 import { tableZone } from '../world.js';
 import { buildKitchen, buildBar, handPhone, roundedFrame, starGeo, foodModel, parseOrder, MENU, MENU_NAME, isDrink } from '../scene2world.js';
 import { runQuestionnaire } from './questionnaire.js';
@@ -105,7 +105,7 @@ async function kitchen({ hud, controls, bindRoom }) {
   // ---------- Fig. 5: il messaggio di Giorgia e la scelta ----------
   phone.chat(giorgiaIcon);
   const choice = await phone.ask('Eii!!  Andiamo a fare colazione insieme?', [
-    { id: 'casa', label: 'Resto a casa, grazie' },
+    { id: 'casa', label: `Resto a casa, preparo una colazione ${g('da vera Clean Girl', 'da vero Clean Boy', 'in perfetto stile Clean Girl')}!` },
     { id: 'bar', label: 'Certo! Arrivo subito' },
   ]);
   setFlag('scena2.scelta', choice);
@@ -431,11 +431,30 @@ async function serveAndEat(room, npcs, order, anims, here = false, afterServe = 
     const side = (isDrink(id) ? 1 : -1) * 0.1;
     return [T[0] + ux * 0.24 - uz * side, L.tableH, T[2] + uz * 0.24 + ux * side];
   };
+  // REVISIONE (30/11 bis): i piattini non si sovrappongono — si calcolano prima tutte le posizioni e si separano
+  const RAD = (id) => isDrink(id) ? (id === 'succo' ? 0.045 : 0.075) : (id === 'biscotti' ? 0.088 : 0.095);
+  const byWho = {}; plates.forEach(p => (byWho[p.who] = byWho[p.who] || []).push(p));
+  for (const list of Object.values(byWho)) {
+    // per ogni persona: le bevande a destra, i cibi a sinistra, distribuiti lungo il bordo davanti a lei
+    const sorted = [...list].sort((a, b) => (isDrink(b.id) ? 1 : 0) - (isDrink(a.id) ? 1 : 0));
+    sorted.forEach((p, j) => { p.lat = (j - (sorted.length - 1) / 2) * 0.2; });
+  }
+  for (const p of plates) {
+    const s = L.seats[p.who], dx = s.pos[0] - T[0], dz = s.pos[2] - T[2], d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d;
+    p.to = [T[0] + ux * 0.25 - uz * p.lat, L.tableH, T[2] + uz * 0.25 + ux * p.lat];
+  }
+  for (let it = 0; it < 80; it++) {   // separazione: distanza minima = somma dei raggi + 1,5 cm; tutto dentro il piano (r 0,42)
+    for (let i = 0; i < plates.length; i++) for (let j = i + 1; j < plates.length; j++) {
+      const A = plates[i], B = plates[j], ex = B.to[0] - A.to[0], ez = B.to[2] - A.to[2], dd = Math.hypot(ex, ez) || 1e-4, need = RAD(A.id) + RAD(B.id) + 0.015;
+      if (dd < need) { const k = (need - dd) / 2 / dd; A.to[0] -= ex * k; A.to[2] -= ez * k; B.to[0] += ex * k; B.to[2] += ez * k; }
+    }
+    for (const p of plates) { const ex = p.to[0] - T[0], ez = p.to[2] - T[2], dd = Math.hypot(ex, ez), lim = 0.41 - RAD(p.id); if (dd > lim) { p.to[0] = T[0] + ex / dd * lim; p.to[2] = T[2] + ez / dd * lim; } }
+  }
   anims.delete(followTray);
   for (const p of plates) {
     const from = [0, 1, 2].map(i => tray.position[i] + p.f.node.position[i] * (i === 1 ? 1 : 1));
     tray.remove(p.f.node); L.root.add(p.f.node);
-    const to = place(p.who, p.k, p.id); let t = 0;
+    const to = p.to; let t = 0;
     p.f.node.scale = [1, 1, 1];
     await new Promise((res) => { const f = (dt) => { t = Math.min(1, t + dt * 2.6); const e = t * t * (3 - 2 * t); p.f.node.position = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e + Math.sin(Math.PI * e) * 0.12, from[2] + (to[2] - from[2]) * e]; if (t >= 1) { anims.delete(f); res(); } }; anims.add(f); });
     await wait(80);
@@ -471,13 +490,20 @@ async function serveAndEat(room, npcs, order, anims, here = false, afterServe = 
 
 // ---------- Fig. 7: flash, polaroid con il ritratto 3D di Alice, stelline, poi vola nella collezione ----------
 export async function polaroid(hud, cfg = NPC.alice, id = 'alice', bustOpts = { dist: 1.0, y: 1.43, fov: 25 }) {
+  // REVISIONE (30/11 bis): sfondo della foto = la scena in cui è stata scattata; dietro la polaroid la scena è sfocata
+  const bgUrl = sceneBackdrop(400);
+  if (bgUrl) { state.polBg = { ...(state.polBg || {}), [id]: bgUrl }; save(); }
+  const wasBlur = glEl().classList.contains('blur');
+  glEl().classList.add('blur');
   const flash = el('<div class="flash-white"></div>');
   stageEl().appendChild(flash); setTimeout(() => flash.remove(), 900);
   await rawWait(160);
   const card = el(`<div class="polaroid"><canvas class="pic"></canvas><div class="cap">Nuova conoscenza!</div></div>`);
   const layer = el('<div class="pol-layer"></div>'); layer.appendChild(card); ui().appendChild(layer);
   // REVISIONE: la polaroid è un selfie della protagonista con il personaggio appena conosciuto (non la foto del solo amico)
-  const bust = new SelfieBust(card.querySelector('.pic'), state.avatar, cfg, { w: 460, h: 460, bg: '#f6dfe1' });
+  const pic = card.querySelector('.pic');
+  if (bgUrl) pic.style.background = `#f6dfe1 center / cover url(${bgUrl})`;
+  const bust = new SelfieBust(pic, state.avatar, cfg, { w: 460, h: 460, bg: bgUrl ? null : '#f6dfe1' });
   // stelline 3D che fluttuano intorno alla foto
   const st = new Stage3D(layer, { className: 'stage3d petals' });
   const petals = [], pink = ['#f6b8c6', '#f2a7b8', '#fbd3dc', '#ffffff'];
@@ -500,7 +526,7 @@ export async function polaroid(hud, cfg = NPC.alice, id = 'alice', bustOpts = { 
     }
   });
   await bust.ready;
-  await rawWait(window.__polHold || 2600);   // __polHold: solo per le prove automatiche
+  await rawWait(window.__polHold || 3200);   // revisione 30/11 bis: un po' più di tempo per leggere «Nuova conoscenza!»   // __polHold: solo per le prove automatiche
   // la card si rimpicciolisce e vola verso l'angolo (collezione del Caso B)
   state.collezione = Array.from(new Set([...(state.collezione || []), id])); save();
   const target = hud.collectionPoint();
@@ -509,6 +535,7 @@ export async function polaroid(hud, cfg = NPC.alice, id = 'alice', bustOpts = { 
   await rawWait(900);
   hud.refresh(); hud.bumpCollection();
   bust.dispose(); st.dispose(); layer.remove();
+  if (!wasBlur) glEl().classList.remove('blur');
 }
 
 // ===================== L'ESPERTA LAURA =====================
