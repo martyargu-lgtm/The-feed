@@ -16,6 +16,7 @@ import { runScene6, abortScene6 } from './scenes/scene6.js';
 import { runScene7, abortScene7, showEnd } from './scenes/scene7.js';
 import { prewarm } from './geoclient.js';
 import { runIntro, setPreTrend } from './scenes/intro.js';
+import { showDays } from './scenes/days.js';
 
 window.__booted = true;
 prewarm('F');   // Giulia e personaggio femminile: preparati in sottofondo
@@ -73,7 +74,12 @@ async function splash(short = false) {
   if (a === 'cont') {
     restore(saved);
     setPreTrend(false);
-    await fadeToWhite(() => enterRoom());
+    if (state.checkpoint === 'fine') { await fadeToWhite(() => enterRoom()); return; }
+    // si riparte dalla homepage «Le tue giornate»
+    let home;
+    await fadeToWhite(() => { home = showDays(); });
+    await home;
+    await fadeToWhite(() => { document.getElementById('ui').innerHTML = ''; enterRoom(); });
   } else {
     clearSave(); resetState();
     fadeToWhite(() => { runScene0({ enterRoom, roomBackdrop }); });

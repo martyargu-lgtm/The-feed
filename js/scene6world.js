@@ -326,20 +326,33 @@ export const RECIPE = ['ragu', 'sfoglia', 'ragu', 'besciamella', 'parmigiano'];
 // teglia grigia (vista dall'alto, Fig. 8). L'interno è IW × ID, profondo DEPTH.
 export const TEGLIA = { IW: 0.3, ID: 0.2, DEPTH: 0.05 };
 export function teglia() {
-  const g = new Node(), { IW, ID, DEPTH } = TEGLIA, t = 0.014;
-  const out = mat('#b9bfc5', { rough: 0.4, spec: 0.35, shin: 60 }), inn = mat('#a8aeb5', { rough: 0.45, spec: 0.25, shin: 50 }), rim = mat('#d5d9dd', { rough: 0.35, spec: 0.4, shin: 70 });
-  g.add(mesh(rbox(IW, 0.006, ID, 0.2), inn).at(0, 0.003, 0));
-  g.add(mesh(rbox(IW + 2 * t, DEPTH, t, 0.4), out).at(0, DEPTH / 2, ID / 2 + t / 2));
-  g.add(mesh(rbox(IW + 2 * t, DEPTH, t, 0.4), out).at(0, DEPTH / 2, -ID / 2 - t / 2));
-  g.add(mesh(rbox(t, DEPTH, ID, 0.4), out).at(IW / 2 + t / 2, DEPTH / 2, 0));
-  g.add(mesh(rbox(t, DEPTH, ID, 0.4), out).at(-IW / 2 - t / 2, DEPTH / 2, 0));
-  // bordo superiore: una cornice (l'interno resta aperto)
-  const R = 0.02;
-  g.add(mesh(rbox(IW + 2 * R + 0.01, 0.006, R, 0.3), rim).at(0, DEPTH, ID / 2 + R / 2));
-  g.add(mesh(rbox(IW + 2 * R + 0.01, 0.006, R, 0.3), rim).at(0, DEPTH, -ID / 2 - R / 2));
-  g.add(mesh(rbox(R, 0.006, ID + 0.01, 0.3), rim).at(IW / 2 + R / 2, DEPTH, 0));
-  g.add(mesh(rbox(R, 0.006, ID + 0.01, 0.3), rim).at(-IW / 2 - R / 2, DEPTH, 0));
-  for (const s of [-1, 1]) g.add(mesh(rbox(0.03, 0.008, 0.11, 0.4), rim).at(s * (IW / 2 + 0.035), DEPTH - 0.002, 0));
+  // REVISIONE 30/11: teglia in alluminio ben riconoscibile: pareti inclinate, angoli arrotondati, bordo arrotolato
+  // lucido, fondo un po' più scuro con le nervature tipiche e un profilo scuro che separa bene i bordi
+  const g = new Node(), { IW, ID, DEPTH } = TEGLIA, FL = 0.022, RC = 0.022;
+  const alu = mat('#c7cdd3', { rough: 0.28, spec: 0.6, shin: 90, double: true }), inn = mat('#a9b0b7', { rough: 0.35, spec: 0.4, shin: 70 });
+  const rimM = mat('#e4e8ec', { rough: 0.2, spec: 0.75, shin: 110 }), edge = mat('#7d858d', { rough: 0.4, spec: 0.3, shin: 50 });
+  // contorno a rettangolo arrotondato (n punti) di semilati w,d e raggio r
+  const rr = (w, d, r, n = 10) => { const p = []; for (const [cx, cz, a0] of [[w - r, d - r, 0], [-(w - r), d - r, Math.PI / 2], [-(w - r), -(d - r), Math.PI], [w - r, -(d - r), 1.5 * Math.PI]]) for (let i = 0; i <= n; i++) { const a = a0 + i / n * Math.PI / 2; p.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } return p; };
+  const bot = rr(IW / 2, ID / 2, RC), top = rr(IW / 2 + FL, ID / 2 + FL, RC + FL), N = bot.length;
+  const pos = [], idx = [];
+  for (const [x, z] of bot) pos.push(x, 0.004, z);
+  for (const [x, z] of top) pos.push(x, DEPTH, z);
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(i, j, N + j, i, N + j, N + i); }
+  g.add(mesh(new Geometry(pos, Geometry.computeNormals(new Float32Array(pos), idx), null, idx), alu));
+  // fondo con nervature (rettangoli arrotondati concentrici)
+  const fpos = [0, 0.004, 0], fidx = [];
+  for (const [x, z] of bot) fpos.push(x, 0.004, z);
+  for (let i = 0; i < N; i++) fidx.push(0, 1 + (i + 1) % N, 1 + i);
+  g.add(mesh(new Geometry(fpos, Geometry.computeNormals(new Float32Array(fpos), fidx), null, fidx), inn));
+  for (const k of [0.72, 0.45]) {
+    const ring = rr(IW / 2 * k, ID / 2 * k, RC * k, 6);
+    for (let i = 0; i < ring.length; i++) { const a = ring[i], b2 = ring[(i + 1) % ring.length]; g.add(mesh(tube([[a[0], 0.0055, a[1]], [b2[0], 0.0055, b2[1]]], 0.0018, 6), inn, false)); }
+  }
+  // bordo arrotolato lucido, con una linea scura sotto che ne disegna bene il contorno
+  const rim = rr(IW / 2 + FL + 0.004, ID / 2 + FL + 0.004, RC + FL + 0.004, 10).map(([x, z]) => [x, DEPTH, z]);
+  g.add(mesh(tube([...rim, rim[0], rim[1]], 0.0065, 10), rimM));
+  const low = rr(IW / 2 + FL + 0.006, ID / 2 + FL + 0.006, RC + FL + 0.006, 10).map(([x, z]) => [x, DEPTH - 0.007, z]);
+  g.add(mesh(tube([...low, low[0], low[1]], 0.0035, 8), edge, false));
   return g;
 }
 // lasagna nella teglia: strati visti di lato e superficie gratinata (k = cottura 0…1)

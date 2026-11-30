@@ -18,6 +18,7 @@ import { heartGeo } from '../homeBreakfast.js';
 import { PhoneUI } from './scene2.js';
 import { BR, buildNightRoom, wallPolaroid, wallLayout } from '../scene7world.js';
 import { MOMENTS, selfieCanvas } from '../scene7posts.js';
+import { showDays } from './days.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -182,11 +183,11 @@ const IC = {
 };
 function postHTML(p) {
   const av = (u, cls) => u ? `<img class="${cls}" src="${u}" alt="">` : `<span class="${cls} blank"></span>`;
-  return `<article class="ig-post">
+  return `<article class="ig-post" data-id="${p.id}">
     <header>${av(p.iconUrl, 'ig-av')}<div><b>${p.user}</b><span>${p.place}</span></div><i class="dots">•••</i></header>
-    <div class="ig-img">${p.img ? `<img src="${p.img}" alt="">` : ''}</div>
-    <div class="ig-act">${IC.heart}${IC.comment}${IC.send}<span class="sp"></span>${IC.save}</div>
-    <p class="ig-likes">${av(p.likerUrl, 'ig-lav')}Piace a <b>${p.liker}</b> e altri</p>
+    <div class="ig-img">${p.img ? `<img src="${p.img}" alt="">` : ''}<i class="ig-big">${IC.heart}</i></div>
+    <div class="ig-act"><button class="ig-like" aria-label="Mi piace">${IC.heart}</button>${IC.comment}${IC.send}<span class="sp"></span>${IC.save}</div>
+    <p class="ig-likes">${av(p.likerUrl, 'ig-lav')}Piace a <b class="ig-me">te, </b><b>${p.liker}</b> e altri</p>
     <p class="ig-cap"><b>${p.user}</b> ${p.caption}</p>
   </article>`;
 }
@@ -204,15 +205,31 @@ async function instagram(ctx, posts) {
   await phone.rise();
   // [NOTA DI GAMEPLAY] 10 secondi per scorrere liberamente con il dito
   const hint = el('<div class="objective pop s7-side">Scorri il feed con il dito</div>'); ui().appendChild(hint);
-  const timer = el(`<div class="s6-timer s7-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bg"/><circle cx="50" cy="50" r="42" class="fg"/></svg><b>${SCROLL_SECS}</b></div>`); ui().appendChild(timer);
+  // REVISIONE 30/11: i 10 secondi restano, ma il tempo che scorre non si vede più (il timer non viene mostrato)
+  const timer = el(`<div class="s6-timer s7-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bg"/><circle cx="50" cy="50" r="42" class="fg"/></svg><b>${SCROLL_SECS}</b></div>`);
+  // REVISIONE 30/11: si può mettere «mi piace» ai post (cuore sotto la foto, oppure doppio tocco sulla foto)
+  const liked = new Set();
+  const like = (post, on = !liked.has(post.dataset.id)) => {
+    const id = post.dataset.id; if (on) liked.add(id); else liked.delete(id);
+    post.classList.toggle('liked', on);
+    const b = post.querySelector('.ig-like'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    if (on) { const big = post.querySelector('.ig-big'); big.classList.remove('show'); void big.offsetWidth; big.classList.add('show'); }
+  };
+  phone.scr.querySelectorAll('.ig-post').forEach(post => {
+    post.querySelector('.ig-like').addEventListener('click', (e) => { e.stopPropagation(); like(post); });
+    let lastTap = 0;
+    post.querySelector('.ig-img').addEventListener('click', () => { const n = performance.now(); if (n - lastTap < 350) { like(post, true); lastTap = 0; } else lastTap = n; });
+  });
   const feed = phone.scr.querySelector('.ig-feed'), track = phone.scr.querySelector('.ig-track');
   let y = 0, v = 0, drag = null;
   const maxY = () => Math.max(0, track.scrollHeight - feed.clientHeight);
   const apply = () => { track.style.transform = `translateY(${-y}px)`; };
   const k = () => { const r = feed.getBoundingClientRect(); return feed.clientHeight / (r.height || 1); };   // px dello schermo → px del telefono
-  feed.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, y: e.clientY, t: performance.now() }; v = 0; feed.setPointerCapture?.(e.pointerId); });
+  // la cattura del puntatore parte solo quando il dito si muove davvero: così i tocchi sul cuore e sulla foto restano clic
+  feed.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, y: e.clientY, y0: e.clientY, t: performance.now(), cap: false }; v = 0; });
   feed.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.cap) { if (Math.abs(e.clientY - drag.y0) < 6) return; drag.cap = true; feed.setPointerCapture?.(e.pointerId); }
     const dy = (e.clientY - drag.y) * k(), now = performance.now();
     y = Math.max(-60, Math.min(maxY() + 60, y - dy)); v = -dy / Math.max(1, now - drag.t) * 1000; drag.y = e.clientY; drag.t = now; apply();
   });
@@ -236,7 +253,7 @@ async function instagram(ctx, posts) {
   hint.remove(); timer.remove();
   await phone.drop();
   anims.delete(tick);
-  setFlag('scena7.instagram', { post: posts.map(p => p.id), secondi: SCROLL_SECS });
+  setFlag('scena7.instagram', { post: posts.map(p => p.id), secondi: SCROLL_SECS, like: [...liked] });
 }
 
 const G = () => g('Girl', 'Boy', 'Bestie'), gl = () => g('girl', 'boy', 'bestie');
@@ -413,4 +430,9 @@ export function showEnd({ hud, controls }) {
   hud.show(true); controls.show(false);
   ui().innerHTML = '';
   ui().appendChild(el(`<div class="screen white s7-end"><h1 class="title pop">Fine della giornata 1</h1></div>`));
+  // poi la homepage: passaggio dalla Giornata 1 alla Giornata 2 («sarà presto disponibile»)
+  setTimeout(() => {
+    if (!document.querySelector('.s7-end')) return;
+    fadeToWhite(() => { hud.show(false); showDays({ end: true }); });
+  }, 2600);
 }

@@ -326,8 +326,20 @@ function croissant(col = '#efb15b') {
   return g;
 }
 const white = () => mat('#ffffff', { rough: 0.35, spec: 0.25, shin: 50 });
-function plate(r = 0.09) { return mesh(lathe([[0, 0], [r * 0.7, 0], [r, 0.012], [r * 1.02, 0.016]], 30), white()); }
-function saucer() { return mesh(lathe([[0, 0], [0.05, 0], [0.07, 0.01]], 26), white()); }
+// piatti BIANCHI (#FFFFFF) ben visibili sul tavolo nero: fondo pieno, bordo rialzato, visibili da ogni lato
+const plateMat = () => mat('#ffffff', { rough: 0.35, spec: 0.25, shin: 50, double: true });
+function plate(r = 0.09) {
+  const g = new Node();
+  g.add(mesh(cylinder(r * 0.72, r * 0.68, 0.006, 32), plateMat()));
+  g.add(mesh(lathe([[r * 0.7, 0.006], [r, 0.014], [r * 1.02, 0.018], [r * 0.99, 0.02], [r * 0.68, 0.009]], 32), plateMat()));
+  return g;
+}
+function saucer() {
+  const g = new Node();
+  g.add(mesh(cylinder(0.05, 0.047, 0.005, 28), plateMat()));
+  g.add(mesh(lathe([[0.049, 0.005], [0.07, 0.011], [0.071, 0.014], [0.068, 0.015], [0.048, 0.008]], 28), plateMat()));
+  return g;
+}
 // ogni modello ha: node (radice) e edible (parti che si consumano mangiando)
 export function foodModel(id) {
   const g = new Node(), edible = [];

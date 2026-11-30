@@ -44,7 +44,7 @@ function earcut(p) {
   return out;
 }
 // d = spessore totale, b = raggio dello smusso, puff = gonfiore al centro delle facce
-export function inflate(outline, d, b, { smooth = 2, segs = 3 } = {}) {
+export function inflate(outline, d, b, { smooth = 2, segs = 3, wrinkle = null } = {}) {
   let P = chaikin(outline, smooth);
   if (area(P) < 0) P = P.reverse();
   const n = P.length, N = [];
@@ -62,6 +62,7 @@ export function inflate(outline, d, b, { smooth = 2, segs = 3 } = {}) {
   for (let k = 0; k <= segs; k++) { const a = k / segs * Math.PI / 2; rings.push(ring(b * (1 - Math.cos(a)), zs + b * Math.sin(a))); }
   const pos = [], idx = [];
   rings.forEach(r => r.forEach(v => pos.push(...v)));
+  if (wrinkle) for (let i = 0; i < pos.length; i += 3) { const dz = wrinkle(pos[i], pos[i + 1]); pos[i + 2] += Math.sign(pos[i + 2] || 1) * dz; }   // pieghe della stoffa
   for (let m = 0; m < rings.length - 1; m++) for (let i = 0; i < n; i++) {
     const a = m * n + i, b2 = m * n + (i + 1) % n, c = (m + 1) * n + (i + 1) % n, e = (m + 1) * n + i;
     idx.push(a, b2, c, a, c, e);
@@ -109,29 +110,59 @@ const OUT = {
 function garment(kind, col, { hang = true, detail = null } = {}) {
   const g = new Node(), m = M(col);
   const top = !['skirt', 'skirtLong', 'wide', 'flare', 'straight'].includes(kind);
-  g.add(mesh(inflate(OUT[kind], top ? 0.05 : 0.045, 0.02), m));
+  // revisione 30/11: capi più sottili, come stoffa vera, con pieghe morbide verticali che si aprono verso l'orlo
+  const lowest = Math.min(...OUT[kind].map(p => p[1]));
+  const wrinkle = (x, y) => { const f = Math.max(0, Math.min(1, (y - lowest * 0.35) / (lowest * 0.65))); return f * 0.0065 * (Math.sin(x * 46 + 0.6) + 0.5 * Math.sin(x * 97 + 2.1)); };
+  g.add(mesh(inflate(OUT[kind], top ? 0.034 : 0.032, 0.012, { wrinkle }), m));
   detail?.(g);
   if (hang) g.add(hanger(top ? 0.17 : 0.16, top ? 0.0 : 0.05, !top));
   return g;
 }
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16 & 255, n >> 8 & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, '0')).join(''); };
-const flat = (w, h, col, x, y, z = 0.027) => mesh(rbox(w, h, 0.006, 0.3), M(col)).at(x, y, z);
+const flat = (w, h, col, x, y, z = 0.018) => mesh(rbox(w, h, 0.006, 0.3), M(col)).at(x, y, z);
 
 // ---------- capi del gioco (Fig. 3–6) ----------
-export function teeRosa() { return garment('tee', '#d8ab9a', { detail: (g) => g.add(mesh(inflate([[-0.06, 0.0], [0, -0.055], [0.06, 0.0], [0, -0.02]], 0.006, 0.002, { smooth: 1 }), M('#b98d7d')).at(0, -0.004, 0.026)) }); }
+export function teeRosa() { return garment('tee', '#d8ab9a', { detail: (g) => g.add(mesh(inflate([[-0.06, 0.0], [0, -0.055], [0.06, 0.0], [0, -0.02]], 0.006, 0.002, { smooth: 1 }), M('#b98d7d')).at(0, -0.004, 0.017)) }); }
 export function camiciaBianca() {
   return garment('shirt', '#f7f0ea', { detail: (g) => {
     g.add(flat(0.012, 0.56, '#e9dfd6', 0, -0.36));
-    for (const s of [-1, 1]) g.add(mesh(inflate([[0, -0.09], [s * 0.08, -0.03], [s * 0.07, 0.01], [0, -0.03]].map(p => s < 0 ? p : p), 0.008, 0.003, { smooth: 1 }), M('#efe5dc')).at(0, 0, 0.026));
-    for (let i = 0; i < 5; i++) g.add(mesh(sphere(8, 6), W('#d9cfc6')).at(0.012, -0.15 - i * 0.1, 0.032).sc(0.007));
+    for (const s of [-1, 1]) g.add(mesh(inflate([[0, -0.09], [s * 0.08, -0.03], [s * 0.07, 0.01], [0, -0.03]].map(p => s < 0 ? p : p), 0.008, 0.003, { smooth: 1 }), M('#efe5dc')).at(0, 0, 0.017));
+    for (let i = 0; i < 5; i++) g.add(mesh(sphere(8, 6), W('#d9cfc6')).at(0.012, -0.15 - i * 0.1, 0.021).sc(0.007));
   } });
 }
-export function magliaVerde() { return garment('sweater', '#27a24b', { detail: (g) => { g.add(mesh(torus(0.065, 0.008, 24, 6, Math.PI), M('#1f8a3e')).at(0, 0.005, 0.02).rot(Math.PI / 2, 0, Math.PI)); g.add(flat(0.4, 0.03, '#1f8a3e', 0, -0.585)); } }); }
-export function canottaFucsia() { return garment('tank', '#ef44c9', { detail: (g) => g.add(mesh(inflate([[-0.07, 0.0], [0, -0.06], [0.07, 0.0], [0, -0.035]], 0.006, 0.002, { smooth: 1 }), M('#cf2fae')).at(0, -0.003, 0.026)) }); }
-export function gonnaAzzurra() { return garment('skirt', '#ccf0f1', { detail: (g) => g.add(flat(0.3, 0.035, '#b6e2e4', 0, 0.01)) }); }
+export function magliaVerde() { return garment('sweater', '#27a24b', { detail: (g) => { g.add(mesh(torus(0.065, 0.008, 24, 6, Math.PI), M('#1f8a3e')).at(0, 0.005, 0.013).rot(Math.PI / 2, 0, Math.PI)); g.add(flat(0.4, 0.03, '#1f8a3e', 0, -0.585)); } }); }
+export function canottaFucsia() { return garment('tank', '#ef44c9', { detail: (g) => g.add(mesh(inflate([[-0.07, 0.0], [0, -0.06], [0.07, 0.0], [0, -0.035]], 0.006, 0.002, { smooth: 1 }), M('#cf2fae')).at(0, -0.003, 0.017)) }); }
+// ---------- gonne in 3D vero (revisione 30/11): corpo a tronco di cono con pieghe morbide che si aprono verso l'orlo,
+// orlo leggermente ondulato, cintura in vita, interno visibile sotto l'orlo; appese alla gruccia con le pinze ----------
+function skirtGeo({ len, rw, rh, depth = 0.72, folds = 9, fold = 0.018, flare = 1, n = 72, m = 28 }) {
+  const pos = [], idx = [];
+  for (let j = 0; j <= m; j++) {
+    const v = j / m, k = Math.pow(v, flare), r = rw + (rh - rw) * k, a = fold * Math.pow(v, 1.3);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n * Math.PI * 2, wav = Math.sin(u * folds) + 0.35 * Math.sin(u * folds * 2 + 1.1);
+      const rr = r + a * wav, y = -len * v + (v > 0.98 ? 0.006 * Math.sin(u * folds + 0.7) : 0);
+      pos.push(Math.sin(u) * rr, y + 0.03, Math.cos(u) * rr * depth);
+    }
+  }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  return new Geometry(pos, Geometry.computeNormals(new Float32Array(pos), idx), null, idx);
+}
+function skirt3d(col, { len, rw = 0.15, rh, folds, fold, flare, band }) {
+  const g = new Node();
+  g.add(mesh(skirtGeo({ len, rw, rh, folds, fold, flare }), M(col, { rough: 0.8 })));
+  // cintura in vita (un po' più scura) e piccolo bottone
+  g.add(mesh(cylinder(rw + 0.004, rw + 0.004, 0.04, 48, false), M(band)).at(0, 0.01, 0).sc(1, 1, 0.72));
+  g.add(mesh(sphere(10, 8), W(band)).at(0, 0.03, (rw + 0.006) * 0.72).sc(0.009));
+  g.add(hanger(0.16, 0.05, true));
+  return g;
+}
+export function gonnaAzzurra() { return skirt3d('#ccf0f1', { len: 0.52, rh: 0.3, folds: 8, fold: 0.032, flare: 0.85, band: '#b2e0e3' }); }
 export function pantaloneMarrone() { return garment('wide', '#a97c6c', { detail: (g) => { g.add(flat(0.36, 0.035, '#97695a', 0, 0.01)); g.add(flat(0.006, 0.72, '#97695a', -0.11, -0.6)); g.add(flat(0.006, 0.72, '#97695a', 0.11, -0.6)); } }); }
-export function jeansZampa() { return garment('flare', '#4e7ea8', { detail: (g) => { g.add(flat(0.33, 0.035, '#3f6b92', 0, 0.01)); for (const s of [-1, 1]) { g.add(flat(0.005, 0.86, '#6f9bc2', s * 0.1, -0.55)); g.add(mesh(inflate([[0, 0], [s * 0.1, -0.02], [s * 0.12, -0.09]].map(p => p), 0.004, 0.0015, { smooth: 1 }), M('#3f6b92')).at(s * 0.02, -0.03, 0.025)); } } }); }
-export function gonnaGialla() { return garment('skirtLong', '#f1dc52', { detail: (g) => g.add(flat(0.28, 0.035, '#e0c93e', 0, 0.01)) }); }
+export function jeansZampa() { return garment('flare', '#4e7ea8', { detail: (g) => { g.add(flat(0.33, 0.035, '#3f6b92', 0, 0.01)); for (const s of [-1, 1]) { g.add(flat(0.005, 0.86, '#6f9bc2', s * 0.1, -0.55)); g.add(mesh(inflate([[0, 0], [s * 0.1, -0.02], [s * 0.12, -0.09]].map(p => p), 0.004, 0.0015, { smooth: 1 }), M('#3f6b92')).at(s * 0.02, -0.03, 0.017)); } } }); }
+export function gonnaGialla() { return skirt3d('#f1dc52', { len: 0.8, rh: 0.34, folds: 11, fold: 0.034, flare: 1.15, band: '#ddc63b' }); }
 // capi appesi negli espositori del negozio (Fig. 1)
 export const RACK_ITEMS = {
   grigi: () => garment('straight', '#4b4644'),
@@ -167,10 +198,10 @@ export function berretto() {
   return g;
 }
 export function basco() {
-  const g = new Node(), c = W('#9c4b36', { rough: 0.9 });
+  const g = new Node(), c = W('#a9d8f0', { rough: 0.9 });   // revisione 30/11: azzurro chiaro (forma e misure invariate)
   g.add(mesh(sphere(32, 16), c).at(0.015, 0.045, 0).sc(0.16, 0.05, 0.15).rot(0, 0, -0.12));
-  g.add(mesh(cylinder(0.098, 0.1, 0.03, 32), W('#86402e')).at(0, 0.0, 0));
-  g.add(mesh(cylinder(0.006, 0.01, 0.03, 10), W('#86402e')).at(0.01, 0.09, 0));
+  g.add(mesh(cylinder(0.098, 0.1, 0.03, 32), W('#8cc4e2')).at(0, 0.0, 0));
+  g.add(mesh(cylinder(0.006, 0.01, 0.03, 10), W('#8cc4e2')).at(0.01, 0.09, 0));
   return g;
 }
 
@@ -328,7 +359,7 @@ export const OUTFIT = [
     { id: 'fedora', name: 'Fedora marrone', cg: true, make: fedora, fit: 0.42 },
     { id: 'cloche', name: 'Cloche grigio', cg: true, make: cloche, fit: 0.4 },
     { id: 'berretto', name: 'Berretto senape', cg: false, make: berretto, fit: 0.32 },
-    { id: 'basco', name: 'Basco ruggine', cg: false, make: basco, fit: 0.36 },
+    { id: 'basco', name: 'Basco azzurro', cg: false, make: basco, fit: 0.36 },
   ] },
   { key: 'borsa', name: 'Accessori', items: [
     { id: 'borsaGrigia', name: 'Borsa grigio scuro', cg: true, make: borsaGrigia, fit: 0.32 },

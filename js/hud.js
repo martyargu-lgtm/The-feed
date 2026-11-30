@@ -4,11 +4,13 @@ import { state, VARS, VAR_MAX, onVarChange, changeVar } from './state.js';
 export class HUD {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<button class="home" aria-label="Torna alla schermata iniziale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><div class="day"></div><div class="coll hidden" title="Collezione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
+    root.innerHTML = `<button class="home" aria-label="Torna alla schermata iniziale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><div class="day"></div><div class="coll hidden" role="button" aria-label="Le tue polaroid" title="Le tue polaroid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
       `<div class="bar ${v.cls}" data-k="${k}"><label>${v.label}</label><div class="track"><div class="fill"></div></div></div>`).join('')}</div>`;
     onVarChange((k, d) => this.bump(k, d));
     this.onHome = null;
     root.querySelector('.home').addEventListener('click', () => this.confirmHome());
+    root.querySelector('.coll').addEventListener('click', () => this.showPolaroids());
+    this.polCache = new Map();
     if (location.hash === '#debug') this.debug();
   }
   // finestra di conferma prima di tornare alla schermata iniziale
@@ -27,6 +29,33 @@ export class HUD {
     const obs = new MutationObserver(() => { if (!m.isConnected) { obs.disconnect(); this.onPause?.(false); } });
     obs.observe(document.getElementById('stage'), { childList: true });
   }
+  // le polaroid scattate fino a questo momento (selfie con le nuove conoscenze), visibili in qualsiasi momento
+  async showPolaroids() {
+    if (document.querySelector('.modal')) return;
+    const ids = (state.collezione || []).slice();
+    if (!ids.length) return;
+    const m = document.createElement('div');
+    m.className = 'modal pol-gallery';
+    m.innerHTML = `<div class="pg-box pop"><button class="pg-x" aria-label="Chiudi">×</button><h2>Le tue polaroid</h2>
+      <div class="pg-row">${ids.map((id, i) => `<div class="pg-pol" data-id="${id}" style="--r:${[-4, 3, -2, 4][i % 4]}deg"><div class="pic"><span class="pg-wait"></span></div><div class="cap"></div></div>`).join('')}</div></div>`;
+    document.getElementById('stage').appendChild(m);
+    this.onPause?.(true);
+    const close = () => { m.remove(); this.onPause?.(false); };
+    m.querySelector('.pg-x').onclick = close;
+    m.addEventListener('pointerdown', (e) => { if (e.target === m) close(); });
+    const { MOMENTS, selfieCanvas } = await import('./scene7posts.js');
+    for (const id of ids) {
+      const mo = MOMENTS.find(x => x.id === id), card = m.querySelector(`.pg-pol[data-id="${id}"]`);
+      if (!mo || !card) continue;
+      card.querySelector('.cap').textContent = mo.who;
+      let url = this.polCache.get(id);
+      if (!url) {
+        try { const cv = await selfieCanvas(state.avatar, mo.friend, 360); url = cv.toDataURL('image/png'); this.polCache.set(id, url); } catch (e) { continue; }
+      }
+      if (!m.isConnected) return;
+      card.querySelector('.pic').innerHTML = `<img src="${url}" alt="Selfie con ${mo.who}">`;
+    }
+  }
   show(on) { this.root.classList.toggle('hidden', !on); if (on) this.refresh(); }
   refresh() {
     this.root.querySelector('.day').textContent = `GIORNATA : ${state.day}`;
@@ -44,12 +73,7 @@ export class HUD {
     this.refresh();
     const bar = this.root.querySelector(`.bar[data-k="${k}"]`);
     bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash');
-    const tag = document.createElement('div');
-    tag.className = 'delta';
-    tag.style.color = k === 'rapporti' ? 'var(--bar-blue)' : 'var(--bar-pink)';
-    tag.textContent = (d > 0 ? '+' : '') + d;
-    bar.appendChild(tag);
-    setTimeout(() => tag.remove(), 1700);
+    // nessun numero (+1, +5…): la variazione si vede solo dal riempimento della barra
   }
   debug() {
     const d = document.createElement('div');

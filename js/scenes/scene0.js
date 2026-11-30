@@ -8,6 +8,7 @@ import { Stage3D } from '../overlay3d.js';
 import { GiuliaTalk } from '../dialogue.js';
 import { PRESETS, PRESET_IDS } from '../presets.js';
 import { setPreTrend } from './intro.js';
+import { showDays } from './days.js';
 
 const ui = () => document.getElementById('ui');
 function mount(node) { const u = ui(); u.innerHTML = ''; u.appendChild(node); return node; }
@@ -41,8 +42,7 @@ function chooseWorld() {
         c.addEventListener('click', () => {
           if (!m.open) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); toast(s, `${m.name}: presto disponibile`); return; }
           s.querySelectorAll('.mood-card').forEach(x => x.classList.remove('sel'));
-          c.classList.add('sel'); state.world = m.id;
-          setPreTrend(false);   // la scelta della moodboard segna l'ingresso nel mondo Clean Girl: da qui il rosa
+          c.classList.add('sel'); state.world = m.id;   // resta viola: il rosa arriva dopo CONTINUA, con la transizione
           btn.classList.remove('ghost'); btn.classList.add('pop');
         });
         p.appendChild(c);
@@ -152,8 +152,7 @@ function choosePreset() {
       const P = PRESETS[chosen];
       state.base = P.base;
       state.avatar = state.avatar?.preset === chosen ? state.avatar : presetConfig(chosen);
-      avs[chosen].setPose('wave');
-      await wait(900); st.dispose(); releasePresets(chosen); done();
+      await wait(600); st.dispose(); releasePresets(chosen); done();
     });
   });
 }
@@ -222,7 +221,7 @@ function trans(fn) { let p; return fadeToWhite(() => { p = fn(); }).then(() => p
 export async function runScene0({ enterRoom, roomBackdrop }) {
   state.checkpoint = 'start';
   await chooseWorld();
-  await trans(askName);
+  await trans(() => { setPreTrend(false); return askName(); });   // ingresso nel mondo Clean Girl: da qui il rosa
   await askGender();
   await askAge();
   await choosePreset();
@@ -239,5 +238,9 @@ export async function runScene0({ enterRoom, roomBackdrop }) {
   await talk.say(fill('Hey {nome}, sono Giulia, ho 22 anni e sono una Clean Girl: routine, ordine e tanto benessere.'), 1);
   await talk.say('Condivido sui social i miei rituali preferiti e tutto ciò che mi fa sentire al meglio.', 2);
   await talk.say('È ora di iniziare la tua prima giornata da Clean Girl!', 3, 'ANDIAMO!');   // INIZIA è già nella premessa
-  await fadeToWhite(() => { talk.remove(); enterRoom(); });
+  // homepage «Le tue giornate» (dopo la presentazione di Giulia): GIOCA → prima giornata
+  let home;
+  await fadeToWhite(() => { talk.remove(); setView(null); home = showDays(); });
+  await home;
+  await fadeToWhite(() => { ui().innerHTML = ''; enterRoom(); });
 }

@@ -459,12 +459,13 @@ async function photo(ctx) {
   ph.classList.add('cmp');
   await wait(window.__pkFast ? 500 : 2600);
   // Giulia compare accanto al poke e commenta (in base agli ingredienti giusti)
-  ph.classList.add('side');
-  const talk = new GiuliaTalk(u); talk.node.classList.add('pk-side-talk'); cleanups.add(() => talk.remove());
+  // REVISIONE 30/11: il commento di Giulia è a tutto schermo, sopra la scena sfocata (come negli altri commenti del gioco)
+  ph.classList.remove('cmp'); ph.classList.add('under');
+  const talk = new GiuliaTalk(u); cleanups.add(() => talk.remove());
   await talk.enter();
   await talk.say(GIULIA_SAYS(score), 1);
   talk.node.classList.add('s4-out'); await wait(350); talk.remove();
-  ph.classList.remove('side');
+  ph.classList.remove('under');
   // [AZIONE 3] Giulia sparisce e compare PUBBLICA (sempre anche NON PUBBLICARE)
   const choice = el(`<div class="cam-choice"><button class="btn" data-a="pub">PUBBLICA</button><button class="btn" data-a="no">NON PUBBLICARE</button></div>`);
   u.appendChild(choice);
@@ -510,8 +511,7 @@ async function laura(ctx) {
   ctx.talk = talk;
 }
 const QUIZ = [
-  { key: 'pastiCasa', title: 'Quanto spesso mangi pasti preparati in casa?', opts: ['Quasi tutti i giorni', '4-5 volte alla settimana', '1-3 volte alla settimana', 'Raramente'] },
-  { key: 'priorita', title: 'Quando scegli cosa mangiare, qual è la tua priorità principale?', opts: ['Il gusto', 'La praticità', 'Mangiare sano ed equilibrato', 'Usare gli ingredienti che ho già a disposizione'] },
+  { key: 'pastiCasa', title: 'Quanto spesso mangi pasti preparati in casa?', opts: ['Tutti i giorni', '4-5 volte alla settimana', '1-3 volte alla settimana', 'Raramente'] },
   { key: 'influenzaSocial', title: 'Quanto i contenuti che vedi sui social influenzano le tue scelte alimentari?', opts: ['Molto', 'Abbastanza', 'Poco', 'Per niente'] },
 ];
 async function quiz({ hud, onDone }) {

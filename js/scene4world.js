@@ -103,18 +103,39 @@ export function avocado() {
   for (let i = 0; i < 4; i++) g.add(avoSlice().at(-0.02 + i * 0.014, i * 0.0022, -0.028 + i * 0.019).rot(0, -0.75, 0));
   g.h = 0.012; return g;
 }
-// striscia di bacon ondulata: parte rossa con due venature chiare
-function baconStrip(len = 0.11) {
-  const g = new Node(), n = 14, lines = [[0, 0.028, '#c4463f', 0.0024], [-0.008, 0.006, '#f4d7c7', 0.0034], [0.007, 0.005, '#f1cbb9', 0.0034], [0.0, 0.004, '#dc6a5c', 0.003]];
-  for (const [dz, w, col, y0] of lines) {
-    const m = M(col, { rough: 0.55 });
+// striscia di bacon ondulata (revisione 30/11): superfici continue e lisce, contorni netti;
+// carne rosso scuro con una venatura più chiara e due strisce di grasso color crema ben distinte
+function ribbon(len, w, th, wave, n = 64) {
+  const pos = [], nrm = [], idx = [];
+  const yAt = (x) => wave(x), slope = (x) => (wave(x + 1e-4) - wave(x - 1e-4)) / 2e-4;
+  const push = (p, q) => { pos.push(...p); nrm.push(...q); return pos.length / 3 - 1; };
+  const top = [], bot = [];
+  for (let i = 0; i <= n; i++) {
+    const x = -len / 2 + len * i / n, y = yAt(x), sl = slope(x), l = Math.hypot(sl, 1), N = [-sl / l, 1 / l, 0];
+    top.push([push([x, y + th, -w / 2], N), push([x, y + th, w / 2], N)]);
+    bot.push([push([x, y, -w / 2], N.map(v => -v)), push([x, y, w / 2], N.map(v => -v))]);
+  }
+  for (let i = 0; i < n; i++) {
+    const [a, b] = top[i], [c, d] = top[i + 1]; idx.push(a, b, d, a, d, c);
+    const [e, f] = bot[i], [g2, h] = bot[i + 1]; idx.push(e, g2, h, e, h, f);
+  }
+  // bordi laterali
+  for (const side of [0, 1]) {
+    const z = side ? w / 2 : -w / 2, nz = side ? 1 : -1;
     for (let i = 0; i < n; i++) {
-      const x0 = -len / 2 + i * len / n, x1 = x0 + len / n, f = (x) => Math.sin(x * 70) * 0.005;
-      const seg = mesh(rbox(len / n + 0.0015, 0.0025, w, 0.2), m, dz === 0 && w > 0.01);
-      seg.position = [(x0 + x1) / 2, y0 + (f(x0) + f(x1)) / 2, dz + Math.sin((x0 + x1) * 40) * 0.003]; seg.rotation = [0, 0, Math.atan2(f(x1) - f(x0), x1 - x0)];
-      g.add(seg);
+      const x0 = -len / 2 + len * i / n, x1 = -len / 2 + len * (i + 1) / n;
+      const k = [push([x0, yAt(x0), z], [0, 0, nz]), push([x0, yAt(x0) + th, z], [0, 0, nz]), push([x1, yAt(x1) + th, z], [0, 0, nz]), push([x1, yAt(x1), z], [0, 0, nz])];
+      if (side) idx.push(k[0], k[2], k[1], k[0], k[3], k[2]); else idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
     }
   }
+  return new Geometry(pos, nrm, null, idx);
+}
+function baconStrip(len = 0.11) {
+  const g = new Node(), wave = (x) => Math.sin(x * 70) * 0.005;
+  g.add(mesh(ribbon(len, 0.03, 0.0026, wave), M('#a9302c', { rough: 0.5, spec: 0.2, shin: 30, double: true })));                        // carne
+  g.add(mesh(ribbon(len * 0.99, 0.0072, 0.0028, (x) => wave(x) + 0.0002), M('#f6e0cf', { rough: 0.6, double: true }), false).at(0, 0, -0.0112));   // grasso sul bordo
+  g.add(mesh(ribbon(len * 0.97, 0.0032, 0.0028, (x) => wave(x) + 0.0002), M('#efcfbb', { rough: 0.6, double: true }), false).at(0, 0, 0.0045));    // venatura di grasso
+  g.add(mesh(ribbon(len * 0.96, 0.0042, 0.0029, (x) => wave(x) + 0.0002), M('#cf5548', { rough: 0.5, double: true }), false).at(0, 0, -0.0035));   // carne più chiara
   return g;
 }
 export function bacon() {

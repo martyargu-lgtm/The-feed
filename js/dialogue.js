@@ -28,7 +28,7 @@ class GiuliaPortrait {
   dispose() { this.alive = false; this.r.dispose(); }   // libera il contesto 3D (prima restava aperto: dopo molti dialoghi il browser spegneva la scena)
 }
 
-const SPEED = 32; // ms per lettera
+const SPEED = window.__fastText ? 1 : 32; // ms per lettera (prove: __fastText)
 
 export function typewriter(node, text) {
   let i = 0, done = false, timer, resolve;

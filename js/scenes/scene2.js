@@ -12,6 +12,7 @@ import { Node, mesh, mat, rbox, cylinder, sphere, hexLin } from '../m3d.js';
 import { Stage3D, screenPoint, facingMatrix } from '../overlay3d.js';
 import { GiuliaTalk, typewriter } from '../dialogue.js';
 import { SelfieBust, Bust, bustImage } from '../bust.js';
+import { tableZone } from '../world.js';
 import { buildKitchen, buildBar, handPhone, roundedFrame, starGeo, foodModel, parseOrder, MENU, MENU_NAME, isDrink } from '../scene2world.js';
 import { runQuestionnaire } from './questionnaire.js';
 import { runHome, abortHome } from './scene2home.js';
@@ -155,7 +156,7 @@ export class PhoneUI {
   lock(icon, { time = '7.00', name = 'GIORGIA', count = 1 } = {}) {
     this.scr.className = 'ph-scr lock';
     this.scr.innerHTML = `<svg class="wave" viewBox="0 0 470 970" preserveAspectRatio="none"><path d="M0 640 C120 560 230 760 470 600 L470 970 L0 970Z" fill="#f2e6d6"/><path d="M0 760 C150 690 260 880 470 760 L470 970 L0 970Z" fill="#a9c0e2" opacity=".9"/></svg>
-      <div class="clock">${time}</div><div class="date">Giornata ${state.day || 1}</div>
+      <div class="clock">${time}</div>
       <div class="notif"><span class="ring"></span><img src="${icon}" alt=""><div><b>${name}</b><span>${count} ${count === 1 ? 'messaggio' : 'messaggi'}</span></div></div>
       <button class="ph-btn read">Leggi</button>`;
   }
@@ -237,7 +238,7 @@ async function barScene({ hud, controls, bindRoom, skipToLaura, dbg }) {
   if (dbg) window.__s2 = { room, npcs };
   if (dbg !== 'ordine') {
     hud.show(true); controls.show(true); room.paused = false;
-    await explore(room, controls, { objective: 'Raggiungi Giorgia al tavolino del bar', label: 'Siediti al tavolino', pos: [seats.player.chairPos[0], 1.0, seats.player.chairPos[2]], r: 1.0 });
+    await explore(room, controls, { objective: 'Raggiungi Giorgia al tavolino del bar', label: 'Siediti al tavolino', pos: [seats.player.chairPos[0], 1.0, seats.player.chairPos[2]], r: 1.0, zone: tableZone(L, T[0], T[2]) });
   }
   await fadeToWhite(() => { controls.show(false); room.paused = true; ui().innerHTML = ''; sitPlayer(); });
   if (dbg !== 'ordine') {
@@ -274,12 +275,12 @@ async function barScene({ hud, controls, bindRoom, skipToLaura, dbg }) {
 }
 
 // in esplorazione: raggiungere un punto e premere Interagisci
-function explore(room, controls, { objective, label, pos, r = 1.05 }) {
+function explore(room, controls, { objective, label, pos, r = 1.05, zone = null }) {
   return new Promise((done) => {
     const u = ui(); u.innerHTML = '';
     const obj = el(`<div class="objective pop">${objective}</div>`), prompt = el('<div class="prompt hidden"></div>');
     u.appendChild(obj); u.appendChild(prompt);
-    room.level.interactables = [{ id: 'goal', label, pos, r }];
+    room.level.interactables = [{ id: 'goal', label, pos, r, zone }];
     room.onTick = () => {
       const it = room.player.near; controls.setAct(!!it);
       if (it) { const p = toStage(it.pos, room.camera); prompt.textContent = it.label; prompt.style.left = p.x + 'px'; prompt.style.top = p.y + 'px'; prompt.classList.toggle('hidden', p.behind); }
@@ -516,7 +517,7 @@ async function lauraIntro(bar) {
   let talk;
   await fadeToWhite(() => { ui().innerHTML = ''; glEl().classList.add('blur'); talk = new GiuliaTalk(ui(), { who: 'LAURA', cfg: NPC.laura, theme: 'laura' }); });
   await talk.enter();
-  await talk.say('Ciao, sono Laura! Vorrei farti qualche domanda sulle tue abitudini.', 1, 'INIZIA');
+  await talk.say('Ciao, sono Laura! Vorrei farti qualche domanda sulle tue abitudini alimentari. Non ci sono risposte giuste o sbagliate.', 1, 'INIZIA');
   bar.talk = talk;
 }
 

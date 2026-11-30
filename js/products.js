@@ -6,13 +6,13 @@ export const CORRECT_ORDER = ['detergente', 'scrub', 'esfoliante', 'tonico', 'co
 
 export const PRODUCTS = {
   esfoliante: { name: 'Esfoliante', info: 'Favorisce il rinnovamento della pelle.', fx: 'melt', tint: '#f3dcc6', sheen: 0.5, thick: 0.5, zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
-  detergente: { name: 'Detergente', info: 'Rimuove impurità, sebo e residui accumulati sulla pelle.', fx: 'foam', zones: ['fronte', 'guanciaS', 'guanciaD', 'naso', 'mento'] },
-  crema: { name: 'Crema idratante', info: 'Aiuta a mantenere la pelle idratata.', fx: 'melt', tint: '#fffaf6', sheen: 0.55, thick: 0.85, zones: ['fronte', 'guanciaS', 'guanciaD', 'naso', 'mento'] },
-  spf: { name: 'Protezione SPF', info: 'Protegge la pelle dai raggi UV.', fx: 'melt', tint: '#fff6e6', sheen: 0.4, thick: 0.8, zones: ['fronte', 'guanciaS', 'guanciaD', 'naso', 'mento'] },
+  detergente: { name: 'Detergente', info: 'Rimuove impurità, sebo e residui accumulati sulla pelle.', fx: 'foam', zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
+  crema: { name: 'Crema idratante', info: 'Aiuta a mantenere la pelle idratata.', fx: 'melt', tint: '#fffaf6', sheen: 0.55, thick: 0.85, zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
+  spf: { name: 'Protezione SPF', info: 'Protegge la pelle dai raggi UV.', fx: 'melt', tint: '#fff6e6', sheen: 0.4, thick: 0.8, zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
   tonico: { name: 'Tonico', info: 'Aiuta a riequilibrare e preparare la pelle ai passaggi successivi.', fx: 'melt', tint: '#e3f3e6', sheen: 0.75, thick: 0.45, zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
   contorno: { name: 'Contorno occhi', info: 'Idrata e protegge la delicata zona perioculare.', fx: 'melt', tint: '#f4eefc', sheen: 0.6, thick: 0.8, zones: ['occhioS', 'occhioD'] },
   olio: { name: 'Olio viso', info: 'Nutre la pelle e aiuta a mantenerla morbida e luminosa.', fx: 'melt', tint: '#f8d9a6', sheen: 1, thick: 0.55, zones: ['fronte', 'guanciaS', 'guanciaD'] },
-  scrub: { name: 'Scrub viso', info: "Rimuove le cellule morte attraverso un'esfoliazione meccanica.", fx: 'scrub', zones: ['fronte', 'guanciaS', 'guanciaD', 'naso', 'mento'] },
+  scrub: { name: 'Scrub viso', info: "Rimuove le cellule morte attraverso un'esfoliazione meccanica.", fx: 'scrub', zones: ['fronte', 'guanciaS', 'guanciaD', 'mento'] },
 };
 // disposizione della griglia come nella Fig. 6
 export const GRID = ['esfoliante', 'detergente', 'crema', 'spf', 'tonico', 'contorno', 'olio', 'scrub'];

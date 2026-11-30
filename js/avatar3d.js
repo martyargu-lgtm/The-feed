@@ -570,6 +570,7 @@ const POSES = { // [spalla x, spalla z, gomito x, gomito z] per braccio destro (
   hip: { r: [0, 0, -0.1, 0], l: [0.15, 0.78, -0.25, -1.95] },
   hips: { r: [0.12, -0.62, -0.3, 1.75], l: [0.12, 0.62, -0.3, -1.75] },   // mani sui fianchi (Giulia arrabbiata)
   phone: { r: [-0.22, 0.12, -1.62, 0.32], l: [0, 0, -0.08, 0] },          // telefono in mano davanti al petto
+  phoneLow: { r: [-0.42, 0.1, -0.85, 0.25], l: [0, 0.05, -0.12, 0] },     // seduta: braccio abbassato e rilassato, telefono in grembo rivolto verso di sé
   phone2: { r: [-0.22, 0.12, -1.62, 0.32], l: [-0.2, -0.1, -1.45, -0.35] }, // telefono con due mani
   hold: { r: [-0.3, 0.12, -1.2, 0.2], l: [-0.1, 0, -0.3, 0] },            // mano sul tavolo (seduta)
   eat: { r: [-0.55, 0.3, -2.3, 0.35], l: [-0.1, 0, -0.3, 0] },            // mano alla bocca (mangiare / bere)
@@ -772,6 +773,7 @@ export class Avatar3D {
         for (let i = 0; i < uv.length / 2; i++) { uv[i * 2] = (g.pos[i * 3] - R.x0) / (R.x1 - R.x0); uv[i * 2 + 1] = (g.pos[i * 3 + 1] - R.y0) / (R.y1 - R.y0); }
         const idx = new Uint32Array(tris.length * 3); tris.forEach((t, k) => { idx[k * 3] = g.idx[t * 3]; idx[k * 3 + 1] = g.idx[t * 3 + 1]; idx[k * 3 + 2] = g.idx[t * 3 + 2]; });
         const fg = new Geometry(g.pos, g.nrm, uv, idx); fg.joints = g.joints; fg.weights = g.weights;
+        if (this.faceInfoData) this.faceInfoData.cover = { uv, idx };   // parte del viso dipingibile (per sfumare gli effetti prima del bordo)
         const n = this.skinned(fg, this.faceMat); n.mesh.castShadow = false;
       }));
       // palpebre chiuse (occhi chiusi durante la skincare): una "pelle" ricavata dal viso stesso sopra ciascun occhio dipinto
@@ -953,8 +955,11 @@ export class Avatar3D {
     this.head.rotation = [0, -s * 0.04 * w + Math.sin(this.t * 0.7) * 0.04 * (1 - w), this.pose ? Math.sin(this.t * 0.9) * 0.035 : 0];
     if (this.talk) this.head.rotation = [this.head.rotation[0] + Math.sin(this.t * 7.5) * 0.035, this.head.rotation[1], this.head.rotation[2] + Math.sin(this.t * 3.1) * 0.02];
     if (this.happy) this.head.rotation = [this.head.rotation[0] - 0.05 + Math.sin(this.t * 5) * 0.03, this.head.rotation[1], this.head.rotation[2] + Math.sin(this.t * 2.6) * 0.06];
+    // [ANIMAZIONE PERSONAGGIO – IDLE] respiro: leggero movimento verticale, lento, continuo e in loop (idleBob = ampiezza in metri)
+    const breath = (this.idleBob || 0) * Math.sin(this.t * 1.6);
+    if (this.idleBob) this.body.position = [0, this.body.position[1] + breath, 0];
     if (this.still) {   // inquadratura del volto: testa ferma (la skincare si dipinge sulla pelle), salvo le reazioni
-      this.body.position = [0, 0, 0];
+      this.body.position = [0, breath, 0];
       this.head.rotation = this.headAnim ? this.headAnim(this.t) : [0, 0, 0];
     }
     // personaggio maschile: la testa non è un osso, segue il busto quando si inclina (pilates)

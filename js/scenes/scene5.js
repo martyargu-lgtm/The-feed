@@ -16,7 +16,7 @@ import { el, wait as rawWait, fadeToWhite, STAGE_W, STAGE_H, CHEVRON_L, CHEVRON_
 import { setView, toStage } from '../engine.js';
 import { RoomView } from '../views.js';
 import { Avatar3D, homeLook } from '../avatar3d.js';
-import { Node, mesh, mat, rbox, hexLin } from '../m3d.js';
+import { Node, mesh, mat, rbox, hexLin, Renderer, Camera } from '../m3d.js';
 import { Stage3D } from '../overlay3d.js';
 import { GiuliaTalk } from '../dialogue.js';
 import { bustImage } from '../bust.js';
@@ -131,9 +131,9 @@ async function onlineShopping({ hud, controls, bindRoom }) {
     ui().innerHTML = ''; glEl().classList.remove('blur'); setView(room);
     a.root.visible = true; room.place(SOFA.me, Math.PI);
     await a.ready;
-    a.root.position = [SOFA.me[0], SOFA.seat + 0.06 - a.legs[0].hip.rest[1], SOFA.me[2]]; a.root.rotation = [0, Math.PI, 0]; a.sit = 1; a.setPose('phone');
-    // revisione 8: il telefono è capovolto sopra/sotto (rotazione di 180° nel piano dello schermo)
-    { const hp = new Node().at(0.0, -0.095, 0.03).rot(-1.2, Math.PI, 0); hp.add(handPhone('14.31').rot(0, 0, Math.PI)); a.holdProp(hp); }
+    a.root.position = [SOFA.me[0], SOFA.seat + 0.06 - a.legs[0].hip.rest[1], SOFA.me[2]]; a.root.rotation = [0, Math.PI, 0]; a.sit = 1; a.setPose('phoneLow');
+    // revisione 30/11: braccio abbassato e rilassato, il telefono è rivolto verso di lei (il giocatore ne vede il retro)
+    { const hp = new Node().at(0.0, -0.08, 0.0).rot(-2.0, 0, 0); hp.add(handPhone('14.31')); a.holdProp(hp); }
     const fy = a.root.position[1] + a.faceY();
     room.shot = { pos: [SOFA.me[0] + 0.05, fy - 0.16, SOFA.me[2] - 1.7], target: [SOFA.me[0], fy - 0.3, SOFA.me[2]], fov: 36, snap: true };   // dal busto in su
   });
@@ -158,6 +158,22 @@ async function onlineShopping({ hud, controls, bindRoom }) {
   await t2.say(line, 1);
   t2.node.classList.add('s4-out'); await wait(350); t2.remove();
 }
+// miniature 3D dei capi nel carrello (un solo contesto 3D, liberato subito dopo)
+const thumbCache = {};
+async function itemThumbs(ids) {
+  const todo = ids.filter(id => !thumbCache[id]);
+  if (todo.length) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 220;
+    const r = new Renderer(cv, { alpha: true, clear: '#ffffff', shadowSize: 256 }); r.shadows = false; r.setSize(220, 220, 1);
+    const cam = new Camera(30); cam.position = [0, 0.15, 4.4]; cam.target = [0, 0, 0];
+    for (const id of todo) {
+      const root = new Node(), n = fitted(ITEM[id].make(), 2.0, 2.0); n.rotation = [0.12, 0.45, 0]; root.add(n);
+      r.render(root, cam); thumbCache[id] = cv.toDataURL('image/png');
+    }
+    r.dispose();
+  }
+  return Object.fromEntries(ids.map(id => [id, thumbCache[id]]));
+}
 // telefono 3D a tutto schermo con il negozio online: menu, capo nella scheda rosa, frecce, doppio tocco = nel carrello, ACQUISTA
 function phoneFrame(st) {
   const phone = new Node(), ink = mat('#161515', { rough: 0.35, spec: 0.35, shin: 60 });
@@ -175,7 +191,9 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#ef85a0" stroke-
 async function onlineStore() {
   const view = el(`<div class="s5-share s5o"><div class="s5-scr s5o-scr">
       <div class="s5o-head"><button class="s5o-cat" aria-label="Apri il menu delle categorie">${MENU_SVG}<span></span></button>
-        <div class="s5o-cart">${CART_SVG}<b class="hidden">0</b></div></div>
+        <button class="s5o-cart" aria-label="Apri il carrello">${CART_SVG}<b class="hidden">0</b></button></div>
+      <div class="s5o-cartview hidden"><div class="cv-head"><button class="cv-back" aria-label="Torna allo shopping">${CHEVRON_L}</button><b>Il tuo carrello</b></div>
+        <div class="cv-list"></div><button class="btn small cv-cont">CONTINUA LO SHOPPING</button></div>
       <div class="s5o-card hidden"><button class="s5-arr l" aria-label="Capo precedente">${CHEVRON_L}</button><button class="s5-arr r" aria-label="Capo successivo">${CHEVRON_R}</button><div class="s5o-tap"></div><i class="s5o-check">${CHECK_SVG}</i></div>
       <div class="s5o-menu"><div class="s5o-mh">${MENU_SVG}</div>${ONLINE_CATS.map(c => `<button data-k="${c.key}">${c.name}</button>`).join('')}</div>
       <button class="btn small s5o-buy off">ACQUISTA</button></div>
@@ -214,6 +232,24 @@ async function onlineStore() {
   }));
   menu.querySelector('.s5o-mh').addEventListener('click', () => { if (cur) openMenu(false); });
   openMenu(true);   // Telefono 1: il menu delle categorie è aperto
+  // REVISIONE 30/11: il carrello è cliccabile e mostra i capi aggiunti fino a quel momento (modelli 3D); si torna allo shopping
+  const cartView = view.querySelector('.s5o-cartview'), cartList = cartView.querySelector('.cv-list');
+  let cartOpen = false, menuWas = false;
+  const openCart = async (on) => {
+    cartOpen = on;
+    if (on) { menuWas = menu.classList.contains('on'); menu.classList.remove('on'); }
+    cartView.classList.toggle('hidden', !on); holder.visible = !on && !!cur && !menu.classList.contains('on');
+    view.querySelector('.s5o-hint').classList.toggle('hidden', on);
+    if (!on) { if (menuWas || !cur) openMenu(true); return; }
+    const ids = ONLINE_CATS.map(c => sel[c.key]).filter(Boolean);
+    if (!ids.length) { cartList.innerHTML = '<p class="cv-empty">Il carrello è vuoto.<br>Tocca due volte un capo per aggiungerlo.</p>'; return; }
+    cartList.innerHTML = ids.map(id => `<div class="cv-row" data-id="${id}"><div class="cv-pic"></div><div class="cv-txt"><b>${ITEM[id].name}</b><span>${ONLINE_CATS.find(c => c.key === ITEM[id].cat).name}</span></div></div>`).join('');
+    const urls = await itemThumbs(ids);
+    for (const id of ids) { const pic = cartList.querySelector(`.cv-row[data-id="${id}"] .cv-pic`); if (pic && urls[id]) pic.innerHTML = `<img src="${urls[id]}" alt="">`; }
+  };
+  view.querySelector('.s5o-cart').addEventListener('click', () => openCart(!cartOpen));
+  cartView.querySelector('.cv-back').addEventListener('click', () => openCart(false));
+  cartView.querySelector('.cv-cont').addEventListener('click', () => openCart(false));
   const step = (d) => { idx = (idx + d + 4) % 4; show(); };
   card.querySelector('.l').addEventListener('click', () => step(-1));
   card.querySelector('.r').addEventListener('click', () => step(1));

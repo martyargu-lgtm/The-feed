@@ -23,6 +23,7 @@ import { heartGeo } from '../homeBreakfast.js';
 import { ICON_JUMP } from '../input.js';
 import { PRESETS } from '../presets.js';
 import { WorldTalk, slide, faceTo, polaroid } from './scene2.js';
+import { fittedZones } from '../faceFX.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -606,6 +607,35 @@ class Lives {
   dispose() { if (this.st.alive) this.st.dispose(); this.label.remove(); }
 }
 
+// maschera morbida della parte dipingibile del viso: 1 all'interno, 0 vicino al bordo (sfumata)
+function coverMask(info, W, H) {
+  const c = info.cover; if (!c) return null;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff';
+  for (let t = 0; t < c.idx.length; t += 3) {
+    g.beginPath();
+    for (let k = 0; k < 3; k++) { const v = c.idx[t + k], x = c.uv[v * 2] * W, y = (1 - c.uv[v * 2 + 1]) * H; k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath(); g.fill(); g.lineWidth = 1; g.strokeStyle = '#fff'; g.stroke();
+  }
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const o = out.getContext('2d'); o.filter = `blur(${Math.round(W / 40)}px)`; o.drawImage(cv, 0, 0); o.filter = 'none';
+  const d = o.getImageData(0, 0, W, H), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const v = Math.max(0, Math.min(1, (a[i + 3] / 255 - 0.55) / 0.4)); a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = v * v * (3 - 2 * v) * 255; }
+  o.putImageData(d, 0, 0);
+  return out;
+}
+// applica la maschera solo agli effetti (non al volto di partenza)
+function fadeToCover(g2, info, self) {
+  const W = info.cv.width, H = info.cv.height;
+  if (self.mask === undefined) self.mask = coverMask(info, W, H);
+  if (!self.mask) return;
+  const fx = document.createElement('canvas'); fx.width = W; fx.height = H;
+  const f = fx.getContext('2d'); f.drawImage(info.cv, 0, 0);
+  f.globalCompositeOperation = 'destination-in'; f.drawImage(self.mask, 0, 0);
+  g2.clearRect(0, 0, W, H); g2.drawImage(self.base, 0, 0);
+  g2.save(); g2.globalCompositeOperation = 'destination-out'; g2.drawImage(self.mask, 0, 0); g2.restore();
+  g2.drawImage(fx, 0, 0);
+}
 // ---------- sudore e rossore sul volto (texture del viso + gocce 3D sulla fronte) ----------
 class Sweat {
   constructor(av) {
@@ -636,14 +666,27 @@ class Sweat {
     const X = (x) => (x - R.x0) / (R.x1 - R.x0) * W, Y = (y) => (1 - (y - R.y0) / (R.y1 - R.y0)) * H, S = W / (R.x1 - R.x0);
     g2.drawImage(this.base, 0, 0);
     if (this.k > 0) {
-      for (const sx of [-1, 1]) {   // guance arrossate
-        const cx = X(sx * 1.3 * e.x), cy = Y(e.y - 0.85 * e.x), r = 0.75 * e.x * S;
-        const gr = g2.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, `rgba(232,72,78,${0.62 * this.k})`); gr.addColorStop(1, 'rgba(232,72,78,0)');
-        g2.fillStyle = gr; g2.beginPath(); g2.ellipse(cx, cy, r, r * 0.8, 0, 0, Math.PI * 2); g2.fill();
+      // guance arrossate (revisione 30/11): rossore delicato e sfumato, senza bordi netti, che si fonde con la pelle
+      const Zf = fittedZones(this.av.cfg?.preset);
+      const soft = (cx, cy, r, sy, a) => {
+        g2.save(); g2.translate(cx, cy); g2.scale(1, sy);
+        const gr = g2.createRadialGradient(0, 0, 0, 0, 0, r);
+        gr.addColorStop(0, `rgba(236,104,110,${a})`); gr.addColorStop(0.35, `rgba(236,108,112,${a * 0.75})`);
+        gr.addColorStop(0.7, `rgba(240,124,124,${a * 0.28})`); gr.addColorStop(1, 'rgba(240,130,130,0)');
+        g2.fillStyle = gr; g2.beginPath(); g2.arc(0, 0, r, 0, Math.PI * 2); g2.fill(); g2.restore();
+      };
+      for (const id of ['guanciaS', 'guanciaD']) {
+        // dentro la zona dipinta del viso (oltre il bordo il rossore verrebbe tagliato)
+        const Z = Zf[id], cx = X(Z.u * 0.85 * e.x), cy = Y(e.y + Z.v * e.x);
+        soft(cx, cy, 0.62 * e.x * S, 0.8, 0.36 * this.k);    // alone leggero che sfuma nella pelle
+        soft(cx, cy, 0.36 * e.x * S, 0.85, 0.2 * this.k);    // centro appena più intenso
       }
+      soft(X(0), Y(e.y - 0.6 * e.x), 0.35 * e.x * S, 0.8, 0.12 * this.k);   // un velo sul naso
       const fx = X(0), fy = Y(e.y + 1.35 * e.x), r = 1.2 * e.x * S;   // fronte lucida
-      const gr = g2.createRadialGradient(fx, fy, 0, fx, fy, r); gr.addColorStop(0, `rgba(255,255,255,${0.45 * this.k})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g2.fillStyle = gr; g2.beginPath(); g2.ellipse(fx, fy, r, r * 0.45, 0, 0, Math.PI * 2); g2.fill();
+      g2.save(); g2.translate(fx, fy); g2.scale(1, 0.45);
+      const gr = g2.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(255,255,255,${0.4 * this.k})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.fillStyle = gr; g2.beginPath(); g2.arc(0, 0, r, 0, Math.PI * 2); g2.fill(); g2.restore();
+      fadeToCover(g2, info, this);   // rossore e lucido svaniscono dolcemente prima del bordo della zona dipinta (niente bordi netti)
     }
     info.cv._ver = (info.cv._ver || 0) + 1;
     info.mat.spec = this.k > 0 ? 0.32 : this.spec.spec; info.mat.shin = this.k > 0 ? 70 : this.spec.shin;

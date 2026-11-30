@@ -104,6 +104,13 @@ export function buildBedroom() {
   };
 }
 
+// rettangolo di un tavolo (il collisore che contiene il punto x,z): con { zone } l'interazione vale da ogni lato
+export function tableZone(level, x, z) {
+  const hits = level.colliders.filter(c => x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
+  if (!hits.length) return null;
+  return hits.reduce((a, c) => ((c.maxX - c.minX) * (c.maxZ - c.minZ) < (a.maxX - a.minX) * (a.maxZ - a.minZ) ? c : a));
+}
+
 // ---------- Controller in terza persona ----------
 export class ThirdPerson {
   constructor(camera, avatar, level) {
@@ -135,8 +142,11 @@ export class ThirdPerson {
     let best = null, bd = Infinity;
     for (const it of this.level.interactables) {
       if (it.enabled === false) continue;
-      const d = Math.hypot(it.pos[0] - this.pos[0], it.pos[2] - this.pos[2]);
-      if (d < it.r && d < bd) { bd = d; best = it; }
+      // tavoli (it.zone): interagibili da qualsiasi lato, misurando la distanza dal bordo del piano
+      let d, lim = it.r;
+      if (it.zone) { const z = it.zone, cx = Math.max(z.minX, Math.min(this.pos[0], z.maxX)), cz = Math.max(z.minZ, Math.min(this.pos[2], z.maxZ)); d = Math.hypot(cx - this.pos[0], cz - this.pos[2]); lim = it.pad ?? 0.8; }
+      else d = Math.hypot(it.pos[0] - this.pos[0], it.pos[2] - this.pos[2]);
+      if (d < lim && d < bd) { bd = d; best = it; }
     }
     this.near = best;
   }
@@ -173,14 +183,14 @@ export class ThirdPerson {
 // ---------- Bagno (Scena 1 – la routine del mattino, Fig. 4) ----------
 // Mobile lavabo con grande specchio, prodotti skincare sul piano, ring light con telefono, doccia, finestra.
 export const SKIN_PRODUCTS_3D = [ // colori come nelle illustrazioni (Fig. 4 e 6)
-  { id: 'spf', kind: 'tube', body: '#f6cf73', cap: '#f6cf73', x: -1.32, z: 0.04 },
-  { id: 'crema', kind: 'jar', body: '#e9eef6', cap: '#86a8d8', x: -1.12, z: 0.13 },
-  { id: 'detergente', kind: 'pump', body: '#b9d5f0', cap: '#4f7ea6', x: -1.05, z: -0.08 },
-  { id: 'tonico', kind: 'bottle', body: '#a9d6b2', cap: '#5f9c6e', x: -0.86, z: -0.12 },
-  { id: 'esfoliante', kind: 'bottle', body: '#b5807a', cap: '#8c5650', x: -0.88, z: 0.1 },
-  { id: 'olio', kind: 'dropper', body: '#f3b77e', cap: '#f6e7d8', x: 0.42, z: -0.06 },
-  { id: 'contorno', kind: 'tube', body: '#bba8e0', cap: '#8f7bc2', x: 0.6, z: -0.1 },
-  { id: 'scrub', kind: 'jar', body: '#e3b4e2', cap: '#b37cc0', x: 0.58, z: 0.12 },
+  { id: 'spf', kind: 'tube', body: '#f6cf73', cap: '#f6cf73', x: -1.0, z: 0.06 },
+  { id: 'crema', kind: 'jar', body: '#e9eef6', cap: '#86a8d8', x: -0.8, z: 0.15 },
+  { id: 'detergente', kind: 'pump', body: '#b9d5f0', cap: '#4f7ea6', x: -0.82, z: -0.1 },
+  { id: 'tonico', kind: 'bottle', body: '#a9d6b2', cap: '#5f9c6e', x: -0.6, z: -0.14 },
+  { id: 'esfoliante', kind: 'bottle', body: '#b5807a', cap: '#8c5650', x: -0.58, z: 0.1 },
+  { id: 'olio', kind: 'dropper', body: '#f3b77e', cap: '#f6e7d8', x: 0.45, z: -0.08 },
+  { id: 'contorno', kind: 'tube', body: '#bba8e0', cap: '#8f7bc2', x: 0.66, z: -0.12 },
+  { id: 'scrub', kind: 'jar', body: '#e3b4e2', cap: '#b37cc0', x: 0.64, z: 0.13 },
 ];
 export const PRODUCT_3D = Object.fromEntries(SKIN_PRODUCTS_3D.map(p => [p.id, p]));
 export const PRODUCT_TOP = { pump: 0.26, bottle: 0.19, tube: 0.2, jar: 0.085, dropper: 0.16 };   // altezza della punta
@@ -276,7 +286,13 @@ export function buildBathroom() {
   van.add(mesh(tube([[0, 1.07, -0.22], [0, 1.12, -0.17], [0, 1.1, -0.08]], 0.02, 10, 12), tap));
   van.add(mesh(cylinder(0.015, 0.015, 0.06, 10), tap).at(0.07, 1.04, -0.22));
   // prodotti skincare sul piano
-  for (const p of SKIN_PRODUCTS_3D) van.add(productModel(p, 1.05).at(p.x, 0.86, p.z));
+  // appoggiati sul piano (dentro il bordo) con una piccola ombra di contatto sotto ciascuno
+  const contact = mat('#7a5048', { opacity: 0.22, unlit: true });
+  for (const p of SKIN_PRODUCTS_3D) {
+    const r = p.kind === 'jar' ? 0.07 : p.kind === 'dropper' ? 0.05 : 0.06;
+    van.add(mesh(disc(r, 24), contact, false).at(p.x, 0.8615, p.z).sc(1, 1, p.kind === 'jar' || p.kind === 'dropper' ? 1 : 0.75));
+    van.add(productModel(p, 1.05).at(p.x, 0.8605, p.z));
+  }
   solid(vx, vz, vw + 0.1, 0.7);
 
   // grande specchio con cornice in legno chiaro (riflesso stilizzato a strisce, come nell'illustrazione)

@@ -21,6 +21,7 @@ import { runChoiceQuiz } from './questionnaire.js';
 import { runPoke, abortPoke } from './scene6poke.js';
 import { bustImage } from '../bust.js';
 import { handPhone } from '../scene2world.js';
+import { tableZone } from '../world.js';
 import { PhoneUI, WorldTalk, polaroid, slide, faceTo } from './scene2.js';
 import { heartGeo } from '../homeBreakfast.js';
 import { addSofa } from '../scene5world.js';
@@ -103,12 +104,8 @@ async function phonePart({ bindRoom }) {
     { id: 'nonna', label: 'Va bene nonna, arrivo!' },
   ]);
   setFlag('scena6.scelta', choice);
-  if (choice === 'poke') {   // [DIALOGO] la risposta alla nonna (Esito B)
-    await wait(700);
-    phone.scr.querySelector('.ch-body').appendChild(el('<div class="msg out pop">Grazie nonna, stasera resto a casa. Ci vediamo presto!</div>'));
-    await wait(1600);
-  }
-  await wait(900);
+  // REVISIONE 30/11: le altre opzioni spariscono e nella chat resta SOLO il messaggio scelto, in un fumetto
+  await wait(1800);
   await phone.drop();
   ticks.clear(); room.extraTick = null;
   return { choice, room };
@@ -164,12 +161,12 @@ function promptLoop(room, controls, prompt) {
   };
 }
 // esplorazione: la protagonista raggiunge il punto camminando (poi cambia l'inquadratura)
-async function explore(ctx, { objective, label, pos, r = 1.15, near, camYaw = Math.PI }) {
+async function explore(ctx, { objective, label, pos, r = 1.15, near, camYaw = Math.PI, zone = null }) {
   const { room, controls, hud } = ctx, L = room.level, u = ui();
   u.innerHTML = '';
   u.appendChild(el(`<div class="objective pop">${objective}</div>`));
   const prompt = el('<div class="prompt hidden"></div>'); u.appendChild(prompt);
-  L.interactables = [{ id: 'goal', label, pos, r }];
+  L.interactables = [{ id: 'goal', label, pos, r, zone }];
   room.avatar.setPose(null);
   room.endShot();
   room.player.pos = room.avatar.root.position.slice(); room.player.facing = room.avatar.root.rotation[1];
@@ -209,7 +206,7 @@ async function welcome(ctx) {
   await wait(500);
   await say(ctx, npcs.nonna, NONNA, 'Che bello averti qui! Iniziamo a preparare le lasagne!');
   const T = NK.table;
-  await explore(ctx, { objective: 'Raggiungi il tavolo per preparare le lasagne', label: 'Prepara le lasagne', pos: [T[0] + 0.5, 0.95, T[2] + 0.2], r: 1.2, near: [T[0] + 0.9, 0, T[2] + 0.95], camYaw: 1.2 });   // telecamera di lato: si vede il tavolo, nessuna anta davanti
+  await explore(ctx, { objective: 'Raggiungi il tavolo per preparare le lasagne', label: 'Prepara le lasagne', pos: [T[0] + 0.5, 0.95, T[2] + 0.2], r: 1.2, zone: tableZone(ctx.room.level, T[0], T[2]), near: [T[0] + 0.9, 0, T[2] + 0.95], camYaw: 1.2 });   // telecamera di lato: si vede il tavolo, nessuna anta davanti
 }
 
 // ===================== MINIGIOCO: COSTRUISCI LA TEGLIA =====================
@@ -642,7 +639,7 @@ async function lauraIntro(ctx) {
 // Focus: abitudini alimentari e convivialità. REVISIONE: una sola domanda per schermata (CONTINUA dopo ognuna).
 const QUIZ = [
   { key: 'chiPrepara', title: 'Chi prepara più spesso i pasti che mangi?', opts: ['Li preparo quasi sempre io', 'Li preparo io qualche volta', 'Spesso li prepara qualcun altro', 'Non li preparo quasi mai'] },
-  { key: 'cenaFamiglia', title: 'Con quale frequenza ceni insieme ai tuoi familiari?', opts: ['Quasi tutti i giorni', '3-4 volte alla settimana', '1-2 volte alla settimana', 'Raramente'] },
+  { key: 'cenaFamiglia', title: 'Con quale frequenza ceni insieme ai tuoi familiari?', opts: ['Tutti i giorni', '3-4 volte alla settimana', '1-2 volte alla settimana', 'Raramente'] },
   { key: 'preparazione', title: 'Quanto spesso partecipi alla preparazione dei pasti in casa?', opts: ['Quasi sempre', 'Spesso', 'Qualche volta', 'Quasi mai'] },
 ];
 async function quizPart({ hud, onDone }) {

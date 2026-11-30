@@ -14,6 +14,7 @@ import { Node, Camera, mesh, mat, norm, sub } from '../m3d.js';
 import { Stage3D, screenPoint } from '../overlay3d.js';
 import { GiuliaTalk } from '../dialogue.js';
 import { buildKitchen } from '../scene2world.js';
+import { tableZone } from '../world.js';
 import { heartGeo } from '../homeBreakfast.js';
 import { postComments } from '../postComments.js';
 import { runChoiceQuiz } from './questionnaire.js';
@@ -64,6 +65,7 @@ const FILTERS = [
   { id: 'naturale', name: 'NATURALE', css: 'none', tint: null },
   { id: 'caldi', name: 'TONI CALDI', css: 'sepia(.25) saturate(1.25) brightness(1.04)', tint: 'rgba(255,214,120,.38)' },
   { id: 'drammatico', name: 'DRAMMATICO', css: 'contrast(1.25) saturate(.55) brightness(.86)', tint: 'rgba(70,98,128,.42)' },
+  { id: 'biancoenero', name: 'BIANCO E NERO', css: 'grayscale(1)', tint: null },   // revisione 30/11: foto interamente in scala di grigi
 ];
 
 export async function runScene4({ hud, controls, bindRoom, onDone }) {
@@ -79,7 +81,7 @@ export async function runScene4({ hud, controls, bindRoom, onDone }) {
   room.extraTick = (dt) => anims.forEach(f => f(dt));
   const tween = (ms, fn) => new Promise((res) => { let t = 0; const f = (dt) => { t = Math.min(1, t + dt * 1000 / ms); fn(ease(t), t); if (t >= 1) { anims.delete(f); res(); } }; anims.add(f); });
   const ctx = { room, hud, controls, anims, tween, table };
-  const dbg = (location.hash.match(/#s4:(\w+)/) || [])[1];   // prove: #s4:scelte, #s4:tavola, #s4:foto, #s4:mangia, #s4:quiz
+  const dbg = (location.hash.match(/#s4:(\w+)/) || [])[1];   // prove: #s4:scelte, #s4:tavola, #s4:foto, #s4:cuori, #s4:quiz
   if (location.search.includes('lowres') || dbg) { window.__s4 = ctx; window.__toStage = toStage; }   // solo per le prove automatiche
 
   if (!resumeQuiz && dbg !== 'quiz') {
@@ -92,8 +94,8 @@ export async function runScene4({ hud, controls, bindRoom, onDone }) {
     setupDecor(ctx);
     if (!dbg || dbg === 'scelte' || dbg === 'tavola') await arrangeTable(ctx);
     else ctx.decor.forEach(d => { d.node.position = d.neat.slice(); d.node.rotation = [0, 0, 0]; });
-    if (dbg !== 'mangia') await photoPart(ctx);
-    await eatLunch(ctx);
+    if (dbg !== 'cuori') await photoPart(ctx);
+    await enjoyLunch(ctx);
   }
   await lauraAndQuiz(ctx, onDone);
 }
@@ -124,7 +126,7 @@ async function walkToTable(ctx) {
     const u = ui(); u.innerHTML = '';
     u.appendChild(el('<div class="objective pop">Raggiungi la penisola per preparare il pranzo</div>'));
     const prompt = el('<div class="prompt hidden"></div>'); u.appendChild(prompt);
-    room.level.interactables = [{ id: 'tavolo', label: 'Prepara il pranzo', pos: [T[0], 0.95, T[2]], r: 1.15 }];
+    room.level.interactables = [{ id: 'tavolo', label: 'Prepara il pranzo', pos: [T[0], 0.95, T[2]], r: 1.15, zone: tableZone(room.level, T[0], T[2]) }];
     room.onTick = () => {
       const it = room.player.near; controls.setAct(!!it);
       if (it) { const p = toStage(it.pos, room.camera); prompt.textContent = it.label; prompt.style.left = p.x + 'px'; prompt.style.top = p.y + 'px'; prompt.classList.toggle('hidden', p.behind); }
@@ -378,6 +380,11 @@ async function photoPart(ctx) {
   // foto definitiva con il filtro applicato
   const fin = document.createElement('canvas'); fin.width = raw.width; fin.height = raw.height;
   const c2 = fin.getContext('2d'); c2.filter = filt.css; c2.drawImage(raw, 0, 0); c2.filter = 'none';
+  if (filt.id === 'biancoenero') {   // scala di grigi anche dove il filtro del canvas non è supportato (Safari)
+    const d = c2.getImageData(0, 0, fin.width, fin.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { const y = a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114; a[i] = a[i + 1] = a[i + 2] = y; }
+    c2.putImageData(d, 0, 0);
+  }
   if (filt.tint) { c2.globalCompositeOperation = 'multiply'; c2.fillStyle = filt.tint; c2.fillRect(0, 0, fin.width, fin.height); c2.globalCompositeOperation = 'source-over'; }
   const url = fin.toDataURL('image/jpeg', 0.88);
   setFlag('scena4.foto', { ...(state.flags['scena4.foto'] || {}), filtro: filt.id });
@@ -421,29 +428,34 @@ function flyingHearts(parent, count) {
   return st;
 }
 
-// ---------- la protagonista mangia il toast (la battuta sul panino raffreddato è stata eliminata) ----------
-async function eatLunch(ctx) {
-  const { room, tween } = ctx, a = room.avatar, C = DINING.chair;
+// ---------- REVISIONE 30/11: niente più la scena statica davanti al piatto. Il panino è pronto: la protagonista,
+// in piedi in cucina dietro la penisola, ha davanti il piatto appena preparato e intorno alla testa compaiono
+// i cuori animati (lo stesso effetto della colazione a casa dopo la bowl) ----------
+async function enjoyLunch(ctx) {
+  const { room, anims } = ctx, a = room.avatar, C = DINING.chair, root = room.level.root;
   await a.ready;
   const P = ctx.plate.position, toP = [C[0], P[1], DINING.front - PLATE_R - 0.04];   // il piatto davanti alla protagonista, sul bordo della penisola
+  const me = [C[0], 0, C[2] + 0.12];
   await fadeToWhite(() => {
     ui().innerHTML = ''; glEl().classList.remove('blur');
-    const dz = [toP[0] - P[0], toP[2] - P[2]];   // piatto e oggetti della tavola si avvicinano insieme alla protagonista
+    const dz = [toP[0] - P[0], toP[2] - P[2]];   // piatto e oggetti della tavola si avvicinano insieme
     ctx.plate.position = toP;
     for (const d of ctx.decor || []) { d.node.position = [d.node.position[0] + dz[0], d.node.position[1], Math.min(DINING.front - 0.05, d.node.position[2] + dz[1])]; }
-    a.root.visible = true; a.setPose(null); a.dropProps?.();
-    a.root.position = [C[0], DINING.SH + 0.06 - a.legs[0].hip.rest[1], C[2] - 0.02]; a.root.rotation = [0, Math.PI, 0]; a.sit = 1; a.setPose('sideDown');
-    room.player.pos = [C[0], 0, C[2]];
-    const fy = a.root.position[1] + a.faceY();
-    room.shot = { pos: [C[0] + 0.04, fy - 0.44, C[2] - 1.55], target: [C[0], fy - 0.34, C[2]], fov: 38, snap: true };   // dall'altro lato della penisola: dal busto in su, con il pranzo davanti
+    if (ctx.table?.chairs) ctx.table.chairs.forEach(c => { c.visible = false; });
+    a.root.visible = true; a.sit = 0; a.walk = 0; a.setPose(null); a.dropProps?.();
+    a.root.position = me.slice(); a.root.rotation = [0, Math.PI, 0];
+    room.player.pos = me.slice();
+    const fy = a.faceY();
+    room.shot = { pos: [C[0] + 0.05, fy - 0.12, C[2] - 1.45], target: [C[0], fy - 0.3, C[2]], fov: 40, snap: true };   // dal busto in su, con il panino davanti
   });
-  const food = ctx.lunch;
-  // due morsi: il toast si riduce (braccia ferme)
-  await wait(700);
-  for (const s of [0.86, 0.72]) { const s0 = food.scale[0]; await tween(700, (k) => { const v = lerp(s0, s, k); food.scale = [v, v, v]; }); await wait(500); }
-  // REVISIONE: nessun commento sul panino raffreddato; finisce il pranzo con calma
-  await wait(900);
-  a.still = false; a.headAnim = null;
+  const fy = a.faceY(), sg = heartGeo(0.3), hearts = [];   // cuori intorno alla testa
+  for (let i = 0; i < 9; i++) { const h = mesh(sg, mat(['#ef85a0', '#e8506b', '#f6b8c6'][i % 3], { rough: 0.4, spec: 0.3, shin: 40, double: true }), false); h.scale = [0, 0, 0]; root.add(h); hearts.push({ h, ph: i / 9 * Math.PI * 2, y: fy - 0.12 + (i % 3) * 0.14 }); }
+  let t = 0;
+  const f = (dt) => { t += dt; for (const v of hearts) { const an = v.ph + t * 0.9, k = Math.min(1, t * 1.5) * (0.8 + 0.2 * Math.sin(t * 4 + v.ph)), sc = 0.07 * k; v.h.position = [me[0] + Math.cos(an) * 0.34, v.y + Math.sin(t * 2 + v.ph) * 0.04, me[2] + Math.sin(an) * 0.32 * 0.6]; v.h.rotation = [0, Math.PI + Math.sin(t * 2 + v.ph) * 0.4, Math.sin(t * 1.5 + v.ph) * 0.2]; v.h.scale = [sc, sc, sc]; } };
+  anims.add(f);
+  await wait(4500);
+  anims.delete(f); hearts.forEach(v => root.remove(v.h));
+  if (ctx.table?.chairs) ctx.table.chairs.forEach(c => { c.visible = true; });
 }
 
 // ---------- l'esperta Laura e il questionario ----------
@@ -461,8 +473,7 @@ async function lauraAndQuiz(ctx, onDone) {
   await fadeToWhite(() => { ui().innerHTML = ''; state.checkpoint = 'scene5'; save(); onDone?.(); });
 }
 const QUIZ = [
-  { key: 'criterioCibo', title: 'Quando scegli cosa mangiare, cosa conta di più per te?', opts: ['Il gusto', 'Mangiare in modo sano ed equilibrato', 'La praticità', "L'aspetto del cibo"] },
-  { key: 'piattoBello', title: 'Quanto è importante per te che un piatto sia bello da vedere?', opts: ['Molto importante', 'Abbastanza importante', 'Poco importante', 'Per niente importante'] },
+  { key: 'piattoBello', title: 'Quanto è importante per te che un piatto sia bello da vedere?', opts: ['Molto', 'Abbastanza', 'Poco', 'Per niente'] },
   { key: 'fotoCibo', title: 'Ti capita di fotografare il cibo prima di mangiarlo?', opts: ['Spesso', 'Qualche volta', 'Raramente', 'Mai'] },
   { key: 'vogliaProvare', title: 'Se vedi un piatto particolarmente bello sui social, quanto ti viene voglia di provarlo?', opts: ['Molto spesso', 'Qualche volta', 'Raramente', 'Mai'] },
 ];

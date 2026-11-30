@@ -11,6 +11,7 @@ import { Node, mesh, mat, cylinder, sphere, norm, sub } from '../m3d.js';
 import { Stage3D, screenPoint, facingMatrix } from '../overlay3d.js';
 import { postComments, levelOf } from '../postComments.js';
 import { GiuliaTalk } from '../dialogue.js';
+import { tableZone } from '../world.js';
 import { buildKitchen, roundedFrame, starGeo } from '../scene2world.js';
 import { chawan, matchaTin, chashaku, chasen, kettle, tray, milkCup, milkJug, linen, spoon, yogurtBowl, pile, BOWL_INGREDIENTS, bowlSimilarity, heartGeo } from '../homeBreakfast.js';
 import { runChoiceQuiz } from './questionnaire.js';
@@ -86,7 +87,7 @@ async function walkToTable(ctx) {
     const u = ui(); u.innerHTML = '';
     u.appendChild(el('<div class="objective pop">Raggiungi il tavolo della cucina</div>'));
     const prompt = el('<div class="prompt hidden"></div>'); u.appendChild(prompt);
-    room.level.interactables = [{ id: 'tavolo', label: 'Prepara il matcha', pos: [ISL[0], 1.05, ISL[2] + 0.75], r: 1.15 }];
+    room.level.interactables = [{ id: 'tavolo', label: 'Prepara il matcha', pos: [ISL[0], 1.05, ISL[2] + 0.75], r: 1.15, zone: tableZone(room.level, ISL[0], ISL[2]) }];
     room.onTick = () => {
       const it = room.player.near; controls.setAct(!!it);
       if (it) { const p = toStage(it.pos, room.camera); prompt.textContent = it.label; prompt.style.left = p.x + 'px'; prompt.style.top = p.y + 'px'; prompt.classList.toggle('hidden', p.behind); }
@@ -281,7 +282,7 @@ async function bowlPart(ctx) {
   await fadeToWhite(() => { glEl().classList.remove('blur'); ui().innerHTML = ''; s = el(`<div class="screen bowlgame">
       <div class="ref-card"><div class="tag">BOWL DI GIULIA</div></div>
       <div class="my-tag">COMPONI LA TUA BOWL</div>
-      <div class="bg-hint">Osserva la foto e trascina gli ingredienti nella tua bowl</div>
+      <div class="bg-hint top">Osserva la foto e trascina gli ingredienti nella bowl</div>
       <div class="ing-labels"></div>
       <button class="btn ghost bg-ok">CONFERMA</button></div>`); ui().appendChild(s); });
   const st = new Stage3D(s, { className: 'stage3d bowl3d' });
@@ -362,7 +363,7 @@ async function photoPart(ctx, placed, sim) {
   const SW = 1040, SH = 560, cx = 960, cy = 560;
   const view = el(`<div class="cam-ui"><div class="cam-dim" style="left:${cx - SW / 2 - 36}px;top:${cy - SH / 2 - 36}px;width:${SW + 72}px;height:${SH + 72}px"></div>
     <div class="cam-scr" style="left:${cx - SW / 2}px;top:${cy - SH / 2}px;width:${SW}px;height:${SH}px"><div class="cam-grid"></div><button class="shoot">SCATTA</button></div>
-    <div class="cam-hint">Trascina il dito per inquadrare la tua colazione</div></div>`);
+    <div class="cam-hint top">Trascina il dito per inquadrare la tua colazione</div></div>`);
   ui().appendChild(view);
   const scr = view.querySelector('.cam-scr');
   // trascinare il dito sposta il telefono (l'inquadratura)
@@ -445,7 +446,7 @@ async function lauraAndQuiz(ctx, onDone) {
   let talk;
   await fadeToWhite(() => { ui().innerHTML = ''; glEl().classList.add('blur'); room.avatar.root.visible = false; room.shot = { pos: [-0.2, 1.55, 2.2], target: [0.15, 1.15, -1.0], fov: 50, snap: true }; talk = new GiuliaTalk(ui(), { who: 'LAURA', cfg: LAURA, theme: 'laura' }); });
   await talk.enter();
-  await talk.say('Ciao, sono Laura! Vorrei farti qualche domanda sulle tue scelte. Non ci sono risposte giuste o sbagliate.', 1, 'INIZIA');
+  await talk.say('Ciao, sono Laura! Vorrei farti qualche domanda sulle tue abitudini alimentari. Non ci sono risposte giuste o sbagliate.', 1, 'INIZIA');
   let q;
   await fadeToWhite(() => { talk.remove(); hud.show(false); setView(null); glEl().classList.remove('blur'); ui().innerHTML = ''; q = runChoiceQuiz(ui(), QUIZ_B); });
   const answers = await q;

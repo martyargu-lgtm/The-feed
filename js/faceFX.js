@@ -16,9 +16,28 @@ export const ZONES = {
   occhioD: { u: 1.0, v: -0.6, rx: 0.56, ry: 0.24 },
 };
 
+// REVISIONE (30/11): zone centrate su fronte, guance e mento di ciascuno dei 6 avatar (calibrate a vista sui volti 3D)
+const FIT = {
+  p1: { f: 1.15, cu: 1.35, cv: -0.95, m: -2.25 },
+  p2: { f: 1.2, cu: 1.4, cv: -1.0, m: -2.25 },
+  p3: { f: 1.15, cu: 1.3, cv: -1.0, m: -2.5 },
+  p4: { f: 1.05, cu: 1.35, cv: -0.95, m: -2.35, fry: 0.27 },
+  p5: { f: 1.2, cu: 1.05, cv: -0.85, m: -1.86, mry: 0.24 },
+  p6: { f: 1.15, cu: 1.35, cv: -0.95, m: -2.38 },
+};
+export function fittedZones(preset) {
+  const F = FIT[preset] || FIT.p1;
+  return { ...ZONES,
+    fronte: { u: 0, v: F.f, rx: 1.1, ry: F.fry ?? 0.32 },
+    guanciaS: { u: -F.cu, v: F.cv, rx: 0.42, ry: 0.36 },
+    guanciaD: { u: F.cu, v: F.cv, rx: 0.42, ry: 0.36 },
+    mento: { u: 0, v: F.m, rx: 0.55, ry: F.mry ?? 0.3 } };
+}
+
 export class FaceFX {
   constructor(avatar) {
     this.avatar = avatar;
+    this.Z = fittedZones(avatar.cfg?.preset);
     const info = avatar.faceInfo();
     this.info = info; this.cv = info.cv; this.ctx = this.cv.getContext('2d');
     this.W = this.cv.width; this.H = this.cv.height;
@@ -52,7 +71,7 @@ export class FaceFX {
   }
   // ---- conversioni ----
   px(x, y) { return [(x - this.R.x0) * this.S, (1 - (y - this.R.y0) / (this.R.y1 - this.R.y0)) * this.H]; }
-  zoneModel(z) { const Z = ZONES[z], e = this.eye; return { x: Z.u * e.x, y: e.y + Z.v * e.x, rx: Z.rx * e.x, ry: Z.ry * e.x }; }
+  zoneModel(z) { const Z = this.Z[z], e = this.eye; return { x: Z.u * e.x, y: e.y + Z.v * e.x, rx: Z.rx * e.x, ry: Z.ry * e.x }; }
   zonePx(z) { const m = this.zoneModel(z), [cx, cy] = this.px(m.x, m.y); return { cx, cy, rx: m.rx * this.S, ry: m.ry * this.S }; }
   inZone(z, x, y, grow = 1) { const m = this.zoneModel(z); return ((x - m.x) / (m.rx * grow)) ** 2 + ((y - m.y) / (m.ry * grow)) ** 2 <= 1; }
   // punto del viso (coordinate del modello) → palcoscenico
@@ -61,7 +80,7 @@ export class FaceFX {
     let z = 0.05;
     if (zFix != null) z = zFix;
     else if (this.hz) { const gx = Math.max(0, Math.min(N - 1, Math.floor((x - R.x0) / (R.x1 - R.x0) * N))), gy = Math.max(0, Math.min(N - 1, Math.floor((y - R.y0) / (R.y1 - R.y0) * N))); z = this.hz[gy * N + gx]; }
-    const p = M4.apply(this.avatar.root.world, [x + this.off[0], y + this.off[1], z + this.off[2]]);
+    const p = M4.apply(this.avatar.root.world, [x + this.off[0], y + this.off[1] + (this.avatar.body?.position?.[1] || 0), z + this.off[2]]);   // segue anche il respiro (idle)
     if (!vp) return toStage(p, camera);
     const X = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12], Y = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13], W = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
     return { x: (X / W + 1) / 2 * 1920, y: (1 - Y / W) / 2 * 1080 };
@@ -88,13 +107,10 @@ export class FaceFX {
   // ---- zone tratteggiate ----
   setZones(ids) { this.zones = ids.map(id => ({ id, prog: 0, done: false, hit: false })); this.dirty = true; }
   // zona degli occhi toccata sullo schermo (il tratteggio disegnato sopra il volto), con un po' di margine
-  screenHit(sx, sy) { const e = (this.scrEll || []).find(q => !this.zones.find(z => z.id === q.id)?.done && ((sx - q.c.x) / (q.rx * 1.35)) ** 2 + ((sy - q.c.y) / (q.ry * 1.8)) ** 2 <= 1); return e ? this.zoneModel(e.id) : null; }
+  screenHit(sx, sy) { const e = (this.scrEll || []).find(q => !this.zones.find(z => z.id === q.id)?.done && ((sx - q.c.x) / (q.rx * 1.3 + 10)) ** 2 + ((sy - q.c.y) / (q.ry * 1.5 + 10)) ** 2 <= 1); return e ? this.zoneModel(e.id) : null; }
   // revisione 9: le zone sotto gli occhi cadono su una parte della texture che non segue la proiezione del viso
   // (e restano dietro gli occhiali): il loro tratteggio si disegna anche sullo schermo, sopra il volto
-  screenZones(svg, camera) {
-    const list = this.zones.filter(z => !z.done && (z.id === 'occhioS' || z.id === 'occhioD'));
-    if (!list.length || !this.hz) { if (svg.innerHTML) svg.innerHTML = ''; return; }
-    const pulse = 1 + 0.03 * Math.sin(this.t * 4);
+  eyeZones(camera) {
     let pos = null, rad = null;
     // avatar giocabili: le zone si appoggiano sotto le iridi vere (centri salvati dalle palpebre del preset)
     const L = (this.avatar.closedLids || []).filter(l => l.irisC);
@@ -113,12 +129,37 @@ export class FaceFX {
       const ref = meas[0].d >= meas[1].d ? meas[0] : meas[1], other = ref.id === 'occhioS' ? 'occhioD' : 'occhioS';
       pos = { [ref.id]: ref.c, [other]: { x: 2 * mid.x - ref.c.x, y: ref.c.y } }; rad = { [ref.id]: ref.r, [other]: ref.r };
     }
-    this.scrEll = list.map(z => ({ id: z.id, c: pos[z.id], rx: rad[z.id][0], ry: rad[z.id][1] }));
-    svg.innerHTML = list.map(z => {
-      const c = pos[z.id], rx = rad[z.id][0] * pulse, ry = rad[z.id][1] * pulse;
-      return `<ellipse cx="${c.x}" cy="${c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="6"/>` +
-        `<ellipse cx="${c.x}" cy="${c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="#e24a74" stroke-width="3.5" stroke-dasharray="11 8" stroke-dashoffset="${-this.dash * 1.2}"/>`;
+    return { pos, rad };
+  }
+  // REVISIONE (30/11): TUTTE le zone tratteggiate si disegnano sullo schermo, sopra il volto: ovali completi,
+  // senza riempimento, mai tagliati dai capelli, dalle sopracciglia o dagli occhi. Fronte, guance e mento sono
+  // proiettati dal viso 3D (stessa proiezione usata per riconoscere il tocco), gli occhi seguono le iridi.
+  screenZones(svg, camera) {
+    const list = this.zones.filter(z => !z.done);
+    if (!list.length || !this.hz) { if (svg.innerHTML) svg.innerHTML = ''; this.scrEll = []; return; }
+    const pulse = 1 + 0.03 * Math.sin(this.t * 4);
+    const eyes = list.some(z => z.id === 'occhioS' || z.id === 'occhioD') ? this.eyeZones(camera) : null;
+    const vp = camera.matrices(1920 / 1080).vp;
+    this.scrEll = list.map(z => {
+      if (eyes && eyes.pos[z.id]) return { id: z.id, c: eyes.pos[z.id], rx: eyes.rad[z.id][0], ry: eyes.rad[z.id][1] };
+      const m = this.zoneModel(z.id), zc = this.zAt(m.x, m.y);
+      const c = this.toScreen(m.x, m.y, camera, vp, zc), a = this.toScreen(m.x + m.rx, m.y, camera, vp, zc), b = this.toScreen(m.x, m.y + m.ry, camera, vp, zc);
+      return { id: z.id, c, rx: Math.hypot(a.x - c.x, a.y - c.y), ry: Math.hypot(b.x - c.x, b.y - c.y) };
+    });
+    let grid = '';
+    if (window.__zoneGrid) for (let v = 2; v >= -3.01; v -= 0.25) { const e = this.eye, y = e.y + v * e.x, l = this.toScreen(-2.2 * e.x, y, camera, vp, 0.1), r = this.toScreen(2.2 * e.x, y, camera, vp, 0.1); grid += `<line x1="${l.x}" y1="${l.y}" x2="${r.x}" y2="${r.y}" stroke="${Number.isInteger(v) ? '#00f' : '#0a0'}" stroke-width="1"/><text x="${r.x + 4}" y="${r.y + 4}" font-size="12" fill="#00f">${v}</text>`; }
+    if (window.__zoneGrid) for (let u = -2; u <= 2.01; u += 0.5) { const e = this.eye, a = this.toScreen(u * e.x, e.y + 2 * e.x, camera, vp, 0.1), b = this.toScreen(u * e.x, e.y - 3 * e.x, camera, vp, 0.1); grid += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#f0f" stroke-width="1"/>`; }
+    svg.innerHTML = grid + this.scrEll.map(q => {
+      const rx = q.rx * pulse, ry = q.ry * pulse;
+      return `<ellipse cx="${q.c.x}" cy="${q.c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="6"/>` +
+        `<ellipse cx="${q.c.x}" cy="${q.c.y}" rx="${rx}" ry="${ry}" fill="none" stroke="#e24a74" stroke-width="3.5" stroke-dasharray="11 8" stroke-dashoffset="${-this.dash * 1.2}"/>`;
     }).join('');
+  }
+  // profondità del viso in un punto (dalla griglia delle altezze)
+  zAt(x, y) {
+    const N = this.N, R = this.R;
+    const gx = Math.max(0, Math.min(N - 1, Math.floor((x - R.x0) / (R.x1 - R.x0) * N))), gy = Math.max(0, Math.min(N - 1, Math.floor((y - R.y0) / (R.y1 - R.y0) * N)));
+    return this.hz[gy * N + gx];
   }
   zoneAt(x, y, grow = 1.15) { return this.zones.find(z => !z.done && this.inZone(z.id, x, y, grow)) || null; }
 
@@ -128,14 +169,14 @@ export class FaceFX {
   // ---- schiuma / scrub ----
   dollop(x, y, scrub) {   // deposito iniziale del prodotto
     const [px, py] = this.px(x, y);
-    this.bubbles(px, py, 14, scrub ? 0.45 : 0.9, 8);
+    this.bubbles(px, py, scrub ? 14 : 22, scrub ? 0.45 : 0.95, scrub ? 8 : 26);   // revisione 30/11: più schiuma del detergente
     if (scrub) this.addGrains(px, py, 10, 12);
     this.dirty = true;
   }
   bubbles(px, py, r, a, n) {
     const g = this.fctx;
     for (let i = 0; i < n; i++) {
-      const ang = Math.random() * 6.283, d = Math.random() * r, bx = px + Math.cos(ang) * d, by = py + Math.sin(ang) * d, br = 3 + Math.random() * 6;
+      const ang = Math.random() * 6.283, d = Math.random() * r, bx = px + Math.cos(ang) * d, by = py + Math.sin(ang) * d, br = (a > 0.6 ? 4 : 3) + Math.random() * (a > 0.6 ? 8 : 6);
       const gr = g.createRadialGradient(bx - br * 0.3, by - br * 0.3, 0, bx, by, br);
       gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.75, `rgba(250,250,255,${a * 0.85})`); gr.addColorStop(1, `rgba(225,232,240,${a * 0.5})`);
       g.fillStyle = gr; g.beginPath(); g.arc(bx, by, br, 0, 6.283); g.fill();
@@ -147,7 +188,7 @@ export class FaceFX {
     const z = this.zoneAt(x, y, 1.5);
     if (!z) return null;
     const [px, py] = this.px(x, y);
-    this.bubbles(px, py, 12, scrub ? 0.4 : 0.85, scrub ? 2 : 3);
+    this.bubbles(px, py, scrub ? 12 : 17, scrub ? 0.4 : 0.92, scrub ? 2 : 7);
     if (scrub) {
       for (const gq of this.grains) { const d = Math.hypot(gq.x - px, gq.y - py); if (d < 18) { const a = Math.random() * 6.283; gq.x += Math.cos(a) * 3; gq.y += Math.sin(a) * 3; } }
       if (Math.random() < 0.3) this.addGrains(px, py, 10, 2);
@@ -220,7 +261,7 @@ export class FaceFX {
     // zone tratteggiate (bianche, animate)
     g.save(); g.setLineDash([9, 7]); g.lineDashOffset = -this.dash; g.lineWidth = 2.6;
     for (const z of this.zones) {
-      if (z.done || ((z.id === 'occhioS' || z.id === 'occhioD') && this.scrEll)) continue;   // gli occhi si disegnano sullo schermo
+      if (z.done || !window.__texZones) continue;   // revisione 30/11: le zone si disegnano tutte sullo schermo (screenZones)
       const Z = this.zonePx(z.id), pulse = 1 + 0.03 * Math.sin(this.t * 4);
       // revisione 9: tratteggio ben visibile su ogni carnagione (bordo bianco sotto, trattini rosa sopra)
       g.setLineDash([]); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 5.2; g.beginPath(); g.ellipse(Z.cx, Z.cy, Z.rx * pulse, Z.ry * pulse, 0, 0, 6.283); g.stroke();

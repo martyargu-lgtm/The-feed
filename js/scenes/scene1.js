@@ -49,6 +49,7 @@ export async function runScene1({ hud, controls, onDone, bindRoom }) {
   if (dbg) window.__room = room;
   if (location.hash.includes('debug') || dbg) window.__dbg = { room };
   let talk, seq;
+  if (location.hash === '#s1:prodotti') { glEl().classList.remove('blur'); hud.show(false); await chooseProducts(); return; }   // prova della scelta dei prodotti
   const ticks = new Set();   // oggetti 3D animati dei minigiochi (prodotti, doccino, panno, telefono…)
   room.onTick = null;
   if (!dbg) {
@@ -93,6 +94,7 @@ export async function runScene1({ hud, controls, onDone, bindRoom }) {
 
   // ---------- Fig. 7–9: la routine sul volto ----------
   const fx = new FaceFX(room.avatar); if (window.__dbg) window.__dbg.fx = fx;
+  room.avatar.idleBob = 0.005;   // [ANIMAZIONE PERSONAGGIO – IDLE] durante la skincare la protagonista «respira»
   await fadeToWhite(async () => { ui().innerHTML = ''; hud.show(true); room.faceShot({ dist: 1.0, fov: 30, snap: true }); await fx.ready; });
   const zsvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); zsvg.setAttribute('class', 'fx-zones'); zsvg.setAttribute('viewBox', '0 0 1920 1080'); zsvg.style.setProperty('pointer-events', 'none', 'important');
   ui().appendChild(zsvg);
@@ -123,7 +125,7 @@ export async function runScene1({ hud, controls, onDone, bindRoom }) {
   // la battuta sulla colazione e il pulsante "INIZIA LA COLAZIONE!" sono all'inizio della Scena 2, con la cucina sullo sfondo
 
   // per tutti: gli effetti sulla pelle scompaiono
-  fx.clearAll();
+  fx.clearAll(); room.avatar.idleBob = 0;
   room.onTick = null; ticks.clear();
   await fadeToWhite(() => {
     talk.remove(); room.endShot(); if (ringLight) ringLight.visible = true;
@@ -223,6 +225,7 @@ function chooseProducts() {
   return new Promise((done) => {
     const s = el(`<div class="screen sel-screen">
       <h1 class="title as-prompt">Scegli i prodotti che vuoi utilizzare nella tua routine!</h1>
+      <div class="sel-how"><span><i>1</i>Un tocco: scopri il prodotto</span><span><i>2</i>Due tocchi: selezionalo</span></div>
       <div class="sel-grid">${GRID.map(id => `<div class="pcard" data-id="${id}"></div>`).join('')}</div>
       <button class="btn ghost">CONFERMA</button></div>`);
     ui().appendChild(s);
