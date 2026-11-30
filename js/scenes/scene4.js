@@ -52,9 +52,10 @@ const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' e 
 const LIKES = [250, 230, 170, 90, 30];
 const APPROVAL = [20, 17, 12, 7, 4];   // punti 0–100 per 0, 1, 2, 3, 4 alimenti non aesthetic
 const HEARTS = [30, 30, 16, 8, 3];
-export function giuliaFeedback(bad) {
+export function giuliaFeedback(bad, filtro = null) {
   const n = bad.length, names = bad.map(id => WITH_ART[id]);
-  if (n <= 1) return `Omg ${nick()}! È super aesthetic! Hai scelto proprio gli ingredienti giusti, i colori stanno benissimo insieme!`;
+  // con il filtro BIANCO E NERO non si parla di colori
+  if (n <= 1) return filtro === 'biancoenero' ? `Omg ${nick()}! È super aesthetic! Hai scelto proprio gli ingredienti giusti, il bianco e nero lo rende ancora più elegante!` : `Omg ${nick()}! È super aesthetic! Hai scelto proprio gli ingredienti giusti, i colori stanno benissimo insieme!`;
   if (n === 2) return `Not bad ${nick()}! Il piatto è davvero carino, anche se ${list(names)} lo rendono un pochino meno aesthetic!`;
   if (n === 3) return `Oh ${nick()}! ${cap(list(names))} insieme non sono proprio il massimo per un piatto aesthetic… Però ci hai provato!`;
   return `Oh ${nick()}… forse hai esagerato un po' con gli ingredienti! ${cap(list(names))} non rendono proprio il piatto instagrammabile!`;
@@ -395,7 +396,7 @@ async function photoPart(ctx) {
   // Giulia commenta le scelte (dopo il filtro)
   const talk = new GiuliaTalk(ui());
   await talk.enter();
-  await talk.say(giuliaFeedback(ctx.bad), 1);
+  await talk.say(giuliaFeedback(ctx.bad, filt.id), 1);
   talk.node.classList.add('s4-out'); await wait(350); talk.remove();
   // PUBBLICA / NON PUBBLICARE
   const choice = el(`<div class="cam-choice"><button class="btn" data-a="pub">PUBBLICA</button><button class="btn" data-a="no">NON PUBBLICARE</button></div>`);
