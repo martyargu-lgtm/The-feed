@@ -23,7 +23,7 @@ const MOODS = [
 function chooseWorld() {
   return new Promise((done) => {
     const s = mount(el(`<div class="screen mood">
-      <h1 class="title">Quale di questi mondi ti appartiene? Esplora le<br>moodboard e scegli quella che senti più tua.</h1>
+      <h1 class="title">Quale di questi trend ti appartiene di più?<br>Scegli la moodboard che senti più tua</h1>
       <div class="mood-strip">
         <button class="arrow l" aria-label="Indietro">${CHEVRON_L}</button>
         <div class="mood-viewport"><div class="mood-track"></div></div>

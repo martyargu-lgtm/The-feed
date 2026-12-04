@@ -91,8 +91,11 @@ export function milkCup() {
 // lattiera e panno di lino (decorazione come nella Fig. c8)
 export function milkJug() {
   const g = new Node();
-  g.add(mesh(lathe([[0, 0], [0.03, 0], [0.034, 0.04], [0.026, 0.06], [0.03, 0.07]], 24), glaze('#ffffff')));
-  g.add(mesh(torus(0.017, 0.005, 12, 6, Math.PI), glaze('#ffffff')).at(-0.032, 0.04, 0).rot(Math.PI / 2, 0, Math.PI / 2));
+  // revisione 05/12: lattiera in ceramica azzurro polvere (bianca si confondeva con il piano), con il latte dentro
+  g.add(mesh(lathe([[0, 0], [0.03, 0], [0.034, 0.04], [0.026, 0.06], [0.03, 0.07]], 24), glaze('#7f9fbf')));
+  g.add(mesh(lathe([[0.024, 0.012], [0.0255, 0.06], [0.0285, 0.069]], 24), glaze('#e9eef3'), false));
+  g.add(mesh(disc(0.025, 24), M('#fbf8f2', { rough: 0.5 }), false).at(0, 0.058, 0));
+  g.add(mesh(torus(0.017, 0.005, 12, 6, Math.PI), glaze('#7f9fbf')).at(-0.032, 0.04, 0).rot(Math.PI / 2, 0, Math.PI / 2));
   return g;
 }
 export function linen() { const g = new Node(); g.add(mesh(rbox(0.2, 0.01, 0.26, 0.3), M('#e8dfd2', { rough: 0.95 }))); g.add(mesh(rbox(0.19, 0.008, 0.12, 0.3), M('#efe8dc', { rough: 0.95 })).at(0.01, 0.009, -0.05).rot(0, 0.15, 0)); return g; }
