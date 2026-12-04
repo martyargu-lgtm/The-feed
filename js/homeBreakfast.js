@@ -123,29 +123,44 @@ export function bowlSimilarity(placed) {
 const RED = '#d8453d', BLUE = '#46548f';
 // un singolo pezzo di ingrediente (unità: bowl di raggio 1, y verso l'alto)
 export function piece(id, k = 0) {
-  const g = new Node();
-  if (id === 'fragole') {   // fragola tagliata a metà: faccia piatta chiara verso l'alto
-    g.add(mesh(sphere(14, 10), M(RED, { rough: 0.45, spec: 0.2 })).sc(0.075, 0.035, 0.1));
-    g.add(mesh(sphere(12, 8), M('#f6c2b7'), false).at(0, 0.02, 0.005).sc(0.05, 0.016, 0.07));
-    g.add(mesh(sphere(8, 6), M('#5e9a4a'), false).at(0, 0.02, -0.095).sc(0.045, 0.01, 0.02));
-  } else if (id === 'mirtilli') {
-    g.add(mesh(sphere(12, 8), M(BLUE, { rough: 0.35, spec: 0.25 })).sc(0.05));
-    g.add(mesh(disc(0.015, 8), M('#2c3560'), false).at(0, 0.051, 0));
-  } else if (id === 'banana') {
-    g.add(mesh(cylinder(0.075, 0.075, 0.025, 20), M('#f4e2a2')));
-    g.add(mesh(disc(0.055, 18), M('#f8ecbf'), false).at(0, 0.026, 0));
-    for (let i = 0; i < 3; i++) g.add(mesh(sphere(6, 4), M('#c9a76a'), false).at(Math.cos(i * 2.1) * 0.015, 0.027, Math.sin(i * 2.1) * 0.015).sc(0.006, 0.002, 0.006));
-  } else if (id === 'mandorle') {
-    g.add(mesh(sphere(12, 8), M('#9a5c33', { rough: 0.7 })).sc(0.035, 0.022, 0.06).rot(0, (k % 3 - 1) * 0.5, 0));
-  } else if (id === 'chia') {
-    for (let i = 0; i < 7; i++) g.add(mesh(sphere(5, 4), M('#2b2622'), false).at(Math.cos(i * 2.4 + k) * 0.05 * (i % 3), 0, Math.sin(i * 2.4 + k) * 0.05 * ((i + 1) % 3)).sc(0.012, 0.006, 0.012));
+  const g = new Node(); { const K = id === 'chia' ? 2.0 : 1.75; g.scale = [K, K, K]; }
+  const rnd = (i) => { const x = Math.sin((k + 1) * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
+  if (id === 'fragole') {   // mezza fragola: sagoma a cuore/goccia, polpa chiara con il cuore bianco, bordo rosso, semini, foglioline
+    const tear = (sx, sz) => (p, d) => { const t = (d[2] + 1) / 2; return [d[0] * sx * (1 - 0.42 * t * t) * (1 + 0.08 * Math.cos(d[0] * 3)), d[1], d[2] * sz]; };
+    g.add(mesh(sphere(24, 14, tear(0.075, 0.1)), M('#c9302c', { rough: 0.4, spec: 0.35, shin: 40 })).sc(1, 0.035, 1));
+    g.add(mesh(sphere(22, 10, tear(0.062, 0.088)), M('#f0848a', { rough: 0.5 }), false).at(0, 0.024, 0.002).sc(1, 0.014, 1));
+    g.add(mesh(sphere(20, 8, tear(0.045, 0.07)), M('#f7c3c0', { rough: 0.5 }), false).at(0, 0.03, 0.004).sc(1, 0.01, 1));
+    g.add(mesh(sphere(16, 8, tear(0.018, 0.055)), M('#fff1ec', { rough: 0.5 }), false).at(0, 0.034, -0.004).sc(1, 0.008, 1));
+    for (let i = 0; i < 9; i++) { const t = -0.8 + i * 0.2, side = i % 2 ? 1 : -1, w = 0.066 * (1 - 0.42 * ((t + 1) / 2) ** 2); g.add(mesh(sphere(6, 4), M('#e9c45a'), false).at(side * w * 0.93, 0.03, t * 0.093).sc(0.005, 0.003, 0.007)); }
+    for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.45; g.add(mesh(sphere(8, 6), M('#4f8a3c', { rough: 0.6 }), false).at(Math.sin(a) * 0.03, 0.026, -0.1 - Math.cos(a) * 0.012).rot(0, a, 0).sc(0.012, 0.006, 0.03)); }
+  } else if (id === 'mirtilli') {   // mirtillo: blu polveroso con la "pruina" chiara e la coroncina in cima
+    const c = ['#3f4d86', '#4a5893', '#38457a'][k % 3];
+    g.add(mesh(sphere(18, 12), M(c, { rough: 0.55, spec: 0.15 })).sc(0.052, 0.046, 0.052));
+    g.add(mesh(sphere(16, 8), M('#8c97c2', { rough: 0.8, opacity: 0.35 }), false).at(-0.012, 0.012, 0.01).sc(0.035, 0.03, 0.035));
+    g.add(mesh(disc(0.016, 10), M('#232a4d'), false).at(0, 0.047, 0));
+    for (let i = 0; i < 5; i++) { const a = i * 1.257; g.add(mesh(sphere(5, 4), M('#2c3560'), false).at(Math.cos(a) * 0.012, 0.048, Math.sin(a) * 0.012).sc(0.006, 0.004, 0.006)); }
+  } else if (id === 'banana') {   // fetta di banana: bordo più scuro, polpa crema, centro chiaro con i semini scuri
+    const wob = (p, d) => [d[0] * (1 + 0.04 * Math.sin(Math.atan2(d[2], d[0]) * 3 + k)), d[1], d[2] * (1 + 0.04 * Math.sin(Math.atan2(d[2], d[0]) * 3 + k))];
+    g.add(mesh(cylinder(0.075, 0.075, 0.026, 28), M('#ead48c', { rough: 0.55 })));
+    g.add(mesh(sphere(28, 6, wob), M('#f6e7b4', { rough: 0.6 }), false).at(0, 0.0265, 0).sc(0.066, 0.002, 0.066));
+    g.add(mesh(sphere(20, 6), M('#fbf1d2', { rough: 0.6 }), false).at(0, 0.029, 0).sc(0.03, 0.002, 0.03));
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + k; g.add(mesh(sphere(10, 4), M('#efe0b0'), false).at(Math.cos(a) * 0.014, 0.0305, Math.sin(a) * 0.014).rot(0, -a, 0).sc(0.014, 0.001, 0.006)); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.4 + k; g.add(mesh(sphere(6, 4), M('#5b4630'), false).at(Math.cos(a) * 0.017, 0.031, Math.sin(a) * 0.017).sc(0.0035, 0.0015, 0.0035)); }
+  } else if (id === 'mandorle') {   // mandorla: goccia appiattita con la punta, buccia marrone rugosa
+    const al = (p, d) => { const t = (d[2] + 1) / 2; return [d[0] * (1 - 0.55 * t * t), d[1] * (1 - 0.35 * t), d[2]]; };
+    const n = new Node(); n.rotation = [0, (k % 3 - 1) * 0.5, 0]; g.add(n);
+    n.add(mesh(sphere(20, 12, al), M(['#8e5430', '#9a5f36', '#83492a'][k % 3], { rough: 0.85 })).sc(0.038, 0.022, 0.066));
+    for (let i = 0; i < 4; i++) n.add(mesh(sphere(8, 4), M('#6a3a1e', { rough: 0.9 }), false).at(-0.018 + i * 0.012, 0.019 - Math.abs(i - 1.5) * 0.003, -0.006).sc(0.0025, 0.002, 0.045));
+  } else if (id === 'chia') {   // semi di chia: ovali, grigi, neri e marroncini
+    const cols = ['#2b2622', '#4a4640', '#615a52', '#1d1b19', '#7a6e62'];
+    for (let i = 0; i < 9; i++) { const a = i * 2.4 + k, r = 0.05 * Math.sqrt(rnd(i)); g.add(mesh(sphere(8, 6), M(cols[(i + k) % 5], { rough: 0.45, spec: 0.3 }), false).at(Math.cos(a) * r, 0, Math.sin(a) * r).rot(0, a, 0).sc(0.009, 0.005, 0.0135)); }
   }
   return g;
 }
 // fila di pezzi lungo la corda verticale della bowl alla posizione x
 export function stripe(id, x) {
   const g = new Node(), half = Math.sqrt(Math.max(0, 1 - x * x)) * 0.86;
-  const step = { fragole: 0.2, mirtilli: 0.12, banana: 0.17, mandorle: 0.13, chia: 0.13 }[id];
+  const step = { fragole: 0.32, mirtilli: 0.2, banana: 0.29, mandorle: 0.22, chia: 0.19 }[id];
   const n = Math.max(2, Math.floor(half * 2 / step));
   for (let i = 0; i < n; i++) {
     const z = -half + (i + 0.5) * (half * 2 / n);
@@ -171,7 +186,7 @@ export function yogurtBowl(placed = {}) {
 // mucchietto di un ingrediente (per trascinarlo)
 export function pile(id) {
   const g = new Node(), n = { fragole: 7, mirtilli: 11, banana: 6, mandorle: 9, chia: 6 }[id];
-  for (let i = 0; i < n; i++) { const a = i * 2.39, r = 0.09 * Math.sqrt(i); const p = piece(id, i); p.position = [Math.cos(a) * r, (i % 3) * 0.02, Math.sin(a) * r]; p.rotation = [0, a, 0]; g.add(p); }
+  for (let i = 0; i < n; i++) { const a = i * 2.39, r = 0.14 * Math.sqrt(i); const p = piece(id, i); p.position = [Math.cos(a) * r, (i % 3) * 0.02, Math.sin(a) * r]; p.rotation = [0, a, 0]; g.add(p); }
   if (id === 'chia') g.add(mesh(lathe([[0, 0], [0.22, 0], [0.26, 0.05]], 24), glaze('#ffffff')).at(0, -0.03, 0));
   return g;
 }
