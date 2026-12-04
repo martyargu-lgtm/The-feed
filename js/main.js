@@ -54,7 +54,7 @@ function enterRoom() {
   runScene1({ hud, controls, bindRoom, onDone: toScene2 });
 }
 
-// pulsante casa: dalla stanza si torna alla schermata iniziale (dopo la conferma)
+// pulsante casa: dalla stanza si torna alla homepage «Le tue giornate» (dopo la conferma)
 hud.onPause = (on) => { if (room) room.paused = on || !room.controls; };
 hud.onHome = () => fadeToWhite(() => {
   abortScene1(); abortScene2(); abortScene3(); abortScene4(); abortScene5(); abortScene6(); abortScene7();
@@ -63,8 +63,18 @@ hud.onHome = () => fadeToWhite(() => {
   document.querySelector('.rec')?.remove();
   if (room) { room.paused = true; room.onTick = null; room.extraTick = null; }
   room = null; setView(null); worldEl.classList.remove('blur');
-  splash(true);
+  goHome();
 });
+
+// homepage «Le tue giornate» dal pulsante casa: GIOCA riprende la partita dall'ultimo salvataggio
+function goHome() {
+  const saved = load();
+  if (!saved) { splash(true); return; }          // nessuna partita salvata: si torna alla premessa
+  restore(saved);
+  setPreTrend(false);
+  if (state.checkpoint === 'fine') { showDays({ done: true }); return; }
+  showDays().then(() => fadeToWhite(() => { document.getElementById('ui').innerHTML = ''; enterRoom(); }));
+}
 
 // logo → caricamento → premessa (INIZIA / CONTINUA PARTITA). Dal pulsante "casa" si torna subito alla premessa.
 async function splash(short = false) {

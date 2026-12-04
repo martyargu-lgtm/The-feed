@@ -4,7 +4,7 @@ import { state, VARS, VAR_MAX, onVarChange, changeVar } from './state.js';
 export class HUD {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<button class="home" aria-label="Torna alla schermata iniziale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><div class="day"></div><div class="coll hidden" role="button" aria-label="Le tue polaroid" title="Le tue polaroid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
+    root.innerHTML = `<button class="home" aria-label="Torna alla homepage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><div class="day"></div><div class="coll hidden" role="button" aria-label="Le tue polaroid" title="Le tue polaroid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
       `<div class="bar ${v.cls}" data-k="${k}"><label>${v.label}</label><div class="track"><div class="fill"></div></div></div>`).join('')}</div>`;
     onVarChange((k, d) => this.bump(k, d));
     this.onHome = null;
@@ -18,7 +18,7 @@ export class HUD {
     if (document.querySelector('.modal')) return;
     const m = document.createElement('div');
     m.className = 'modal';
-    m.innerHTML = `<div class="card pop"><p>Sei sicuro di voler tornare alla schermata iniziale?</p>
+    m.innerHTML = `<div class="card pop"><p>Sei sicuro di voler tornare alla homepage?</p>
       <div class="row"><button class="btn white small" data-a="no">ANNULLA</button><button class="btn small" data-a="yes">SÌ, TORNA</button></div></div>`;
     document.getElementById('stage').appendChild(m);
     const close = () => m.remove();

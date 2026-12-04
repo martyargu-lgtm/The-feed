@@ -861,10 +861,10 @@ html.lowmem #gl.blur{filter:none;opacity:.45}
 .days{background:#fff}
 .days .dy-title{position:absolute;left:0;right:0;top:150px;margin:0;text-align:center;font-size:84px;font-weight:700;color:var(--pink);letter-spacing:-.01em}
 .days .dy-sub{position:absolute;left:0;right:0;top:268px;margin:0;text-align:center;font-size:32px;color:#6f6a72}
-.days .dy-line{position:absolute;left:480px;width:960px;top:575px;height:0;border-top:10px dashed #f0d3db}
+.days .dy-line{position:absolute;top:255px;height:0;border-top:10px dashed #f0d3db}
 .days .dy-prog{position:absolute;left:0;top:-10px;height:10px;width:0;border-radius:999px;background:var(--pink);transition:width 1.2s cubic-bezier(.45,0,.25,1)}
 .days .dy-prog.to2{width:480px}
-.days .dy-day{position:absolute;top:470px;width:500px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.days .dy-day{position:absolute;top:150px;width:500px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
 .days .dy-day .dy-dot{width:220px;height:220px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box;transition:all .5s}
 .days .dy-day.open .dy-dot{background:var(--pink);color:#fff;box-shadow:0 0 0 12px #fff,0 18px 40px rgba(239,133,160,.4);font-size:104px;font-weight:700}
 .days .dy-day.locked .dy-dot{width:170px;height:170px;margin:25px 0;background:#f4f1f5;border:6px solid #d9cfdd;color:#8a8290}
@@ -883,14 +883,27 @@ html.lowmem #gl.blur{filter:none;opacity:.45}
 .days .dy-day .st{margin:18px 0 0;font-size:28px;font-weight:500;color:#6f6a72;display:flex;align-items:center;gap:12px}
 .days .dy-day .st i{width:14px;height:14px;border-radius:50%;background:var(--pink);display:block}
 .days .dy-day .hint{margin:24px 0 0;font-size:24px;color:#6f6a72}
-.days .dy-here{position:absolute;top:350px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:bobx 2.4s ease-in-out infinite;transition:left 1s cubic-bezier(.45,0,.25,1)}
+.days .dy-here{position:absolute;top:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:bobx 2.4s ease-in-out infinite;transition:left 1s cubic-bezier(.45,0,.25,1)}
 .days .dy-here span{background:#fff;color:var(--pink);border:4px solid var(--pink);font-size:26px;font-weight:600;letter-spacing:.08em;padding:10px 30px;border-radius:999px;white-space:nowrap}
 .days .dy-here svg{width:28px;height:16px;margin-top:-4px;fill:#fff;stroke:var(--pink);stroke-width:4;stroke-linejoin:round}
 @keyframes bobx{0%,100%{margin-top:0}50%{margin-top:-10px}}
-.days .dy-play{position:absolute;left:480px;top:880px;transform:translateX(-50%);height:100px;min-width:360px;font-size:42px}
+.days .dy-play{position:absolute;top:560px;transform:translateX(-50%);height:100px;min-width:360px;font-size:42px}
 .days .dy-play.pop{animation:none}
-.days .dy-soon{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;top:950px;background:var(--pink);color:#fff;font-size:38px;font-weight:500;padding:26px 60px;border-radius:999px;white-space:nowrap;box-shadow:0 12px 28px rgba(239,133,160,.35)}
+.days .dy-soon{position:absolute;z-index:4;left:0;right:0;margin:0 auto;width:fit-content;top:950px;background:var(--pink);color:#fff;font-size:38px;font-weight:500;padding:26px 60px;border-radius:999px;white-space:nowrap;box-shadow:0 12px 28px rgba(239,133,160,.35)}
 .days .dy-soon b{font-weight:700}
+
+/* homepage: striscia delle giornate che si scorre verso destra (revisione 04/12) */
+.days .dy-scroll{position:absolute;left:0;right:0;top:320px;bottom:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 150px,#000 calc(100% - 150px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 150px,#000 calc(100% - 150px),transparent 100%);cursor:grab}
+.days .dy-scroll::-webkit-scrollbar{display:none}
+.days .dy-scroll.grab{cursor:grabbing;scroll-behavior:auto}
+.days .dy-track{position:relative;height:760px}
+.days .dy-nav{position:absolute;top:545px;width:84px;height:84px;border-radius:50%;border:0;background:#fff;color:var(--pink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(239,133,160,.28);cursor:pointer;z-index:3;transition:opacity .25s,transform .15s;padding:0}
+.days .dy-nav svg{width:46px;height:46px}
+.days .dy-nav.prev{left:36px}.days .dy-nav.prev svg{transform:scaleX(-1)}
+.days .dy-nav.next{right:36px;animation:nudge 1.6s ease-in-out infinite}
+.days .dy-nav:active{transform:scale(.92)}
+.days .dy-nav.off{opacity:0;pointer-events:none;animation:none}
+@keyframes nudge{0%,100%{translate:0 0}50%{translate:8px 0}}
 
 /* skincare: come si sceglie un prodotto (1 tocco = scheda, 2 tocchi = selezione) */
 .sel-how{display:flex;gap:28px;margin-top:22px;position:relative;z-index:2}
