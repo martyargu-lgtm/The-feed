@@ -5,6 +5,12 @@
 // • showDays({ done:true }) → come sopra ma già nello stato finale (senza animazione), p. es. dal pulsante casa.
 // Le giornate stanno su una striscia che si scorre verso destra (dito, mouse o rotellina): non ci si ferma alla 3.
 import { el, wait } from '../stage.js';
+import { state } from '../state.js';
+import { Bust } from '../bust.js';
+import { homeLook } from '../avatar3d.js';
+import { Stage3D } from '../overlay3d.js';
+import { mesh, mat } from '../m3d.js';
+import { heartGeo } from '../homeBreakfast.js';
 
 const ui = () => document.getElementById('ui');
 const LOCK = '<svg role="img" aria-label="Bloccata" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg>';
@@ -12,7 +18,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 
 export const TOTAL_DAYS = 7;                 // numero di giornate mostrate sulla homepage
-const GAP = 480, X0 = 480;                   // distanza tra le giornate e posizione della prima
+const GAP = 360, X0 = 230;                   // distanza tra le giornate (schede) e posizione della prima nella striscia
 const DAYS = Array.from({ length: TOTAL_DAYS }, (_, i) => ({
   n: i + 1, x: X0 + i * GAP,
   hint: i ? `Completa la giornata ${i} per sbloccarla` : '',
@@ -20,9 +26,11 @@ const DAYS = Array.from({ length: TOTAL_DAYS }, (_, i) => ({
 const TRACK_W = DAYS[DAYS.length - 1].x + X0;
 
 function build(mode) {
-  const s = el(`<div class="screen white days ${mode}">
-    <h1 class="dy-title">Le tue giornate</h1>
-    <p class="dy-sub">Ogni giornata si sblocca quando completi quella precedente.</p>
+  // revisione 05/12: cucina sfocata sullo sfondo, la protagonista (l'avatar scelto) a mezzo busto a sinistra,
+  // titolo e istruzione come pulsanti (stile HUD e prompt di gioco), giornate come schede bianche, cuori 3D
+  const s = el(`<div class="screen days ${mode}">
+    <h1 class="dy-title">LE TUE GIORNATE</h1>
+    <p class="dy-sub">Ogni giornata si sblocca quando completi quella precedente</p>
     <div class="dy-scroll"><div class="dy-track" style="width:${TRACK_W}px">
       <div class="dy-line" style="left:${X0}px;width:${TRACK_W - 2 * X0}px"><i class="dy-prog"></i></div>
       ${DAYS.map(d => `<div class="dy-day ${d.n === 1 ? 'open' : 'locked'}" data-n="${d.n}" style="left:${d.x}px">
@@ -40,6 +48,23 @@ function build(mode) {
   </div>`);
   scroller(s);
   return s;
+}
+
+// la protagonista a mezzo busto (si adatta all'avatar scelto) e qualche cuore 3D che ondeggia
+function decorate(s) {
+  if (state.avatar) {
+    const cv = el('<canvas class="dy-me"></canvas>'); s.insertBefore(cv, s.firstChild);
+    try { new Bust(cv, homeLook(state.avatar), { w: 860, h: 860, dist: 1.6, y: 1.33, fov: 30 }); } catch (e) { cv.remove(); }
+  }
+  try {
+    const st = new Stage3D(s, { className: 'stage3d dy-hearts' }); s.insertBefore(st.canvas, s.querySelector('.dy-scroll'));
+    const hg = heartGeo(0.25), cols = ['#ef85a0', '#f6b8c6', '#e8506b'];
+    const H = [[1765, 155, 0.5], [1090, 860, 0.42], [1830, 880, 0.5]].map(([x, y, k], i) => {
+      const h = mesh(hg, mat(cols[i % 3], { rough: 0.4, spec: 0.3, shin: 40, double: true }), false);
+      h.position = st.at(x, y); h.scale = [k, k, k]; st.root.add(h); return { h, y: h.position[1], ph: i * 1.7 };
+    });
+    let t = 0; st.ticks.add((dt) => { t += dt; for (const v of H) { v.h.position[1] = v.y + Math.sin(t * 1.2 + v.ph) * 0.08; v.h.rotation = [0, Math.sin(t * 0.9 + v.ph) * 0.5, Math.sin(t * 0.7 + v.ph) * 0.15]; } });
+  } catch (e) { /* senza 3D: la homepage resta usabile */ }
 }
 
 // scorrimento orizzontale: dito (nativo), trascinamento con il mouse, rotellina e frecce ai lati
@@ -80,7 +105,7 @@ function scroller(s) {
 
 export function showDays({ end = false, done = false } = {}) {
   const u = ui(); u.innerHTML = '';
-  const s = build(end || done ? 'end' : ''); u.appendChild(s);
+  const s = build(end || done ? 'end' : ''); u.appendChild(s); decorate(s);
   if (done) { finalState(s); return Promise.resolve(); }
   if (!end) return new Promise((resolve) => { s.querySelector('.dy-play').addEventListener('click', () => resolve(), { once: true }); });
   return animateEnd(s);

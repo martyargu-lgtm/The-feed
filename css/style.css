@@ -857,49 +857,59 @@ html.lowmem #gl.blur{filter:none;opacity:.45}
 .pol-gallery .pg-wait{width:54px;height:54px;border-radius:50%;border:6px solid #fff;border-top-color:var(--pink);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* HOMEPAGE «Le tue giornate» (senza logo, pulsanti rosa) */
-.days{background:#fff}
-.days .dy-title{position:absolute;left:0;right:0;top:150px;margin:0;text-align:center;font-size:84px;font-weight:700;color:var(--pink);letter-spacing:-.01em}
-.days .dy-sub{position:absolute;left:0;right:0;top:268px;margin:0;text-align:center;font-size:32px;color:#6f6a72}
-.days .dy-line{position:absolute;top:255px;height:0;border-top:10px dashed #f0d3db}
-.days .dy-prog{position:absolute;left:0;top:-10px;height:10px;width:0;border-radius:999px;background:var(--pink);transition:width 1.2s cubic-bezier(.45,0,.25,1)}
-.days .dy-prog.to2{width:480px}
-.days .dy-day{position:absolute;top:150px;width:500px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
-.days .dy-day .dy-dot{width:220px;height:220px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box;transition:all .5s}
-.days .dy-day.open .dy-dot{background:var(--pink);color:#fff;box-shadow:0 0 0 12px #fff,0 18px 40px rgba(239,133,160,.4);font-size:104px;font-weight:700}
-.days .dy-day.locked .dy-dot{width:170px;height:170px;margin:25px 0;background:#f4f1f5;border:6px solid #d9cfdd;color:#8a8290}
+/* HOMEPAGE «Le tue giornate» (revisione 05/12): cucina sfocata, protagonista a mezzo busto, titolo e istruzione a pulsante, giornate a schede */
+.days{background:#f3e3df url(../assets/home_bg.jpg) center/cover no-repeat}
+.days:before{content:"";position:absolute;inset:0;background:rgba(255,246,240,.3);pointer-events:none}
+.days .dy-me{position:absolute;left:-40px;top:220px;width:860px;height:860px;pointer-events:none;z-index:1}
+.days .dy-hearts{position:absolute;inset:0;pointer-events:none;z-index:1}
+.days .dy-title{position:absolute;z-index:2;left:1180px;top:90px;transform:translateX(-50%);margin:0;background:var(--pink);color:#fff;font-size:54px;font-weight:600;letter-spacing:.03em;padding:22px 70px;border-radius:999px;box-shadow:0 12px 28px rgba(239,133,160,.35);white-space:nowrap}
+.days .dy-sub{position:absolute;z-index:2;left:1180px;top:215px;transform:translateX(-50%);margin:0;background:#fff;color:var(--ink);font-size:30px;font-weight:500;padding:20px 44px;border-radius:999px;box-shadow:0 8px 24px rgba(120,60,60,.1);white-space:nowrap}
+.days .dy-sub:before{content:"";display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--pink);margin-right:16px;vertical-align:2px}
+.days .dy-line{position:absolute;top:260px;height:0;border-top:8px dashed #f3c9d4}
+.days .dy-prog{position:absolute;left:0;top:-8px;height:8px;width:0;border-radius:999px;background:var(--pink);transition:width 1.2s cubic-bezier(.45,0,.25,1)}
+.days .dy-prog.to2{width:360px}
+.days .dy-day{position:absolute;top:100px;width:300px;height:390px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;padding-top:44px;border-radius:56px;background:#fff;box-shadow:0 18px 40px rgba(120,60,60,.14);transition:background .5s, box-shadow .5s}
+.days .dy-day.open{background:var(--pink);animation:dyGlow 2.2s ease-in-out infinite}
+@keyframes dyGlow{0%,100%{box-shadow:0 22px 50px rgba(239,133,160,.45),0 0 0 0 rgba(239,133,160,.35)}50%{box-shadow:0 22px 50px rgba(239,133,160,.45),0 0 0 16px rgba(239,133,160,0)}}
+.days .dy-day.done{animation:none;box-shadow:0 18px 40px rgba(239,133,160,.35)}
+.days .dy-day .dy-dot{width:150px;height:150px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box;transition:all .5s;flex:none}
+.days .dy-day.open .dy-dot{background:#fff;color:var(--pink);font-size:96px;font-weight:700}
+.days .dy-day.locked .dy-dot{background:#f4f1f5;border:6px solid #e2d8e4;color:#a79aa8}
 .days .dy-dot .lock,.days .dy-dot .chk{display:none}
-.days .dy-dot svg{width:64px;height:64px}
+.days .dy-dot svg{width:56px;height:56px}
 .days .dy-day.locked .num{display:none}.days .dy-day.locked .lock{display:block}
 .days .dy-day.done .num{display:none}.days .dy-day.done .chk{display:block;animation:pop .5s}
-.days .dy-day.done .chk svg{width:110px;height:110px}
+.days .dy-day.done .chk svg{width:90px;height:90px}
+.days .dy-day.next{box-shadow:0 0 0 6px var(--pink),0 18px 40px rgba(239,133,160,.3)}
 .days .dy-day.next .dy-dot{border-color:var(--pink);color:var(--pink);background:#fdeef2;animation:pop .5s}
 .days .dy-day.next h2,.days .dy-day.next .st{color:var(--pink)}
-.days .dy-halo{position:absolute;left:110px;top:-30px;width:280px;height:280px;border-radius:50%;background:#fbe0e7;animation:halo 2.2s ease-out infinite}
-.days .dy-day.done .dy-halo{display:none}
-@keyframes halo{0%{transform:scale(.86);opacity:.9}100%{transform:scale(1.18);opacity:0}}
-.days .dy-day h2{margin:40px 0 0;font-size:46px;font-weight:700;color:#6f6a72;letter-spacing:.02em}
-.days .dy-day.open h2{color:var(--pink)}
-.days .dy-day .st{margin:18px 0 0;font-size:28px;font-weight:500;color:#6f6a72;display:flex;align-items:center;gap:12px}
+.days .dy-halo{display:none}
+.days .dy-day h2{margin:34px 0 0;font-size:36px;font-weight:700;color:#6f6a72;letter-spacing:.02em}
+.days .dy-day.open h2{color:#fff}
+.days .dy-day .st{margin:12px 0 0;font-size:24px;font-weight:500;color:#8a8290;display:flex;align-items:center;gap:10px;background:none;padding:0;border-radius:0}
+.days .dy-day.open .st{color:#fff}
 .days .dy-day .st i{width:14px;height:14px;border-radius:50%;background:var(--pink);display:block}
-.days .dy-day .hint{margin:24px 0 0;font-size:24px;color:#6f6a72}
-.days .dy-here{position:absolute;top:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:bobx 2.4s ease-in-out infinite;transition:left 1s cubic-bezier(.45,0,.25,1)}
+.days .dy-day.open .st i{background:#fff}
+.days .dy-day.locked .st{display:none}
+.days .dy-day.locked.next .st{display:flex}
+.days .dy-day .hint{margin:12px 24px 0;font-size:21px;line-height:1.3;color:#8a8290;text-align:center}
+.days .dy-here{position:absolute;top:18px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:bobx 2.4s ease-in-out infinite;transition:left 1s cubic-bezier(.45,0,.25,1)}
 .days .dy-here span{background:#fff;color:var(--pink);border:4px solid var(--pink);font-size:26px;font-weight:600;letter-spacing:.08em;padding:10px 30px;border-radius:999px;white-space:nowrap}
 .days .dy-here svg{width:28px;height:16px;margin-top:-4px;fill:#fff;stroke:var(--pink);stroke-width:4;stroke-linejoin:round}
 @keyframes bobx{0%,100%{margin-top:0}50%{margin-top:-10px}}
-.days .dy-play{position:absolute;top:560px;transform:translateX(-50%);height:100px;min-width:360px;font-size:42px}
+.days .dy-play{position:absolute;top:560px;transform:translateX(-50%);height:100px;min-width:330px;font-size:42px;box-shadow:0 14px 30px rgba(239,133,160,.35)}
 .days .dy-play.pop{animation:none}
-.days .dy-soon{position:absolute;z-index:4;left:0;right:0;margin:0 auto;width:fit-content;top:950px;background:var(--pink);color:#fff;font-size:38px;font-weight:500;padding:26px 60px;border-radius:999px;white-space:nowrap;box-shadow:0 12px 28px rgba(239,133,160,.35)}
+.days .dy-soon{position:absolute;z-index:4;left:560px;right:0;margin:0 auto;width:fit-content;top:950px;background:var(--pink);color:#fff;font-size:38px;font-weight:500;padding:26px 60px;border-radius:999px;white-space:nowrap;box-shadow:0 12px 28px rgba(239,133,160,.35)}
 .days .dy-soon b{font-weight:700}
 
-/* homepage: striscia delle giornate che si scorre verso destra (revisione 04/12) */
-.days .dy-scroll{position:absolute;left:0;right:0;top:320px;bottom:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 150px,#000 calc(100% - 150px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 150px,#000 calc(100% - 150px),transparent 100%);cursor:grab}
+/* homepage: striscia delle giornate che si scorre verso destra (revisione 04/12; dal 05/12 a destra della protagonista) */
+.days .dy-scroll{position:absolute;z-index:2;left:560px;right:0;top:300px;bottom:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 200px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 200px),transparent 100%);cursor:grab}
 .days .dy-scroll::-webkit-scrollbar{display:none}
 .days .dy-scroll.grab{cursor:grabbing;scroll-behavior:auto}
 .days .dy-track{position:relative;height:760px}
 .days .dy-nav{position:absolute;top:545px;width:84px;height:84px;border-radius:50%;border:0;background:#fff;color:var(--pink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(239,133,160,.28);cursor:pointer;z-index:3;transition:opacity .25s,transform .15s;padding:0}
 .days .dy-nav svg{width:46px;height:46px}
-.days .dy-nav.prev{left:36px}.days .dy-nav.prev svg{transform:scaleX(-1)}
+.days .dy-nav.prev{left:580px}.days .dy-nav.prev svg{transform:scaleX(-1)}
 .days .dy-nav.next{right:36px;animation:nudge 1.6s ease-in-out infinite}
 .days .dy-nav:active{transform:scale(.92)}
 .days .dy-nav.off{opacity:0;pointer-events:none;animation:none}
