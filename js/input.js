@@ -20,7 +20,15 @@ export class Controls {
     this.stick(root.querySelector('.joy.left'), this.move);
     this.stick(root.querySelector('.joy.right'), this.look);
     this.actBtn = root.querySelector('.act');
-    this.actBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.actBtn.classList.contains('on') && this.onAct) this.onAct(); });
+    this.actBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.act(); });
+    // anche il fumetto sopra l'oggetto («.prompt», quello che dice cosa fare) fa interagire, come il pulsante Interagisci
+    document.addEventListener('pointerdown', (e) => {
+      const p = e.target && e.target.closest && e.target.closest('.prompt');
+      if (!p || p.classList.contains('hidden')) return;
+      e.preventDefault(); e.stopPropagation();
+      p.classList.add('tap'); setTimeout(() => p.classList.remove('tap'), 150);
+      this.act();
+    }, true);
     addEventListener('keydown', (e) => { this.keys.add(e.code); if ((e.code === 'Space' || e.code === 'Enter') && this.enabled && this.actBtn.classList.contains('on') && this.onAct) this.onAct(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     this.enabled = false;
@@ -54,6 +62,7 @@ export class Controls {
     this.root.querySelector('.joy.right .cap').textContent = right;
     this.actBtn.innerHTML = `${icon || ICON_HAND}<span>${act}</span>`;
   }
+  act() { if (this.actBtn.classList.contains('on') && this.onAct) this.onAct(); }
   setAct(on) { this.actBtn.classList.toggle('on', !!on); }
   read() {
     const k = this.keys, m = { ...this.move }, l = { ...this.look };

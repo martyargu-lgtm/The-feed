@@ -694,7 +694,7 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:'Lexe
 .pk-under,.pk-over{position:absolute;inset:0;pointer-events:none}
 .pk-over{z-index:2}
 .pk-over>*{pointer-events:auto}
-.pk-over .objective,.pk-over .prompt,.pk-over .pk-tip{pointer-events:none}
+.pk-over .objective,.pk-over .pk-tip{pointer-events:none}
 .pk-cart{position:absolute;left:50px;top:560px;width:360px;height:480px;border-radius:56px;background:#8a9a7a;box-shadow:0 14px 34px rgba(60,70,50,.18);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:18px;padding:30px 30px;box-sizing:border-box;pointer-events:auto;z-index:0}
 .pk-cart .slot{border-radius:22px;background:#a9b39f;cursor:pointer;transition:background .2s}
 .pk-cart .slot.full{background:#b8c0ae}
@@ -961,3 +961,8 @@ html.lowmem #gl.blur{filter:none;opacity:.45}
 .ig-post .ig-me{display:none}
 .ig-post.liked .ig-me{display:inline}
 .modal.pol-gallery{z-index:90}
+
+/* il fumetto sopra l'oggetto si può toccare: fa interagire come il pulsante Interagisci */
+.prompt,.pk-over .prompt{pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+.prompt.hidden{pointer-events:none}
+.prompt.tap{filter:brightness(.92)}
