@@ -1,6 +1,7 @@
 // Comandi touch: cursore sinistro (movimento), cursore destro (telecamera), pulsante Interagisci.
 // Su computer funzionano anche con il mouse e con WASD / frecce + Q/E (solo per i test).
 import { stageScale } from './stage.js';
+import { sfx } from './audio.js';
 
 const ICON_MOVE = '<svg width="150" height="150" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 8l-9 9M50 8l9 9M50 92l-9-9M50 92l9-9M8 50l9-9M8 50l9 9M92 50l-9-9M92 50l-9 9"/></svg>';
 const ICON_CAM = '<svg width="150" height="150" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M16 50a34 34 0 0 1 60-22M84 50a34 34 0 0 1-60 22"/><path d="M76 14v14H62M24 86V72h14" stroke-linejoin="round"/></svg>';
@@ -29,7 +30,7 @@ export class Controls {
       p.classList.add('tap'); setTimeout(() => p.classList.remove('tap'), 150);
       this.act();
     }, true);
-    addEventListener('keydown', (e) => { this.keys.add(e.code); if ((e.code === 'Space' || e.code === 'Enter') && this.enabled && this.actBtn.classList.contains('on') && this.onAct) this.onAct(); });
+    addEventListener('keydown', (e) => { this.keys.add(e.code); if ((e.code === 'Space' || e.code === 'Enter') && this.enabled && this.actBtn.classList.contains('on') && this.onAct) { sfx('interagisci'); this.onAct(); } });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     this.enabled = false;
   }
@@ -62,7 +63,7 @@ export class Controls {
     this.root.querySelector('.joy.right .cap').textContent = right;
     this.actBtn.innerHTML = `${icon || ICON_HAND}<span>${act}</span>`;
   }
-  act() { if (this.actBtn.classList.contains('on') && this.onAct) this.onAct(); }
+  act() { if (this.actBtn.classList.contains('on') && this.onAct) { sfx('interagisci'); this.onAct(); } }
   setAct(on) { this.actBtn.classList.toggle('on', !!on); }
   read() {
     const k = this.keys, m = { ...this.move }, l = { ...this.look };

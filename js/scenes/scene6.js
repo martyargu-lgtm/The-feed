@@ -28,6 +28,7 @@ import { addSofa } from '../scene5world.js';
 import { PRESETS } from '../presets.js';
 import { buildLivingRoom } from '../scene3world.js';
 import { NK, buildNonnaKitchen, INGREDIENTS, RECIPE, TEGLIA, teglia, lasagnaFill, lasagnaSlice, dinnerPlate, waterGlass, cutlery, recipeBook } from '../scene6world.js';
+import { sfx } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -88,7 +89,7 @@ async function phonePart({ bindRoom }) {
     phoneProp = room.avatar.holdProp(handPhone('19.00').at(0.012, -0.1, 0.0).rot(0, Math.PI / 2, 0));
   });
   await wait(1300);
-  const buzz = { t: 0 };
+  const buzz = { t: 0 }; sfx('notifica');
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
   const ticks = new Set();

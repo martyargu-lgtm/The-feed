@@ -1,15 +1,23 @@
 // HUD: "GIORNATA : n" e le due barre sovrapposte (Fig. 13).
 import { state, VARS, VAR_MAX, onVarChange, changeVar } from './state.js';
+import { sfx, isMuted, setMuted } from './audio.js';
+
+const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 
 export class HUD {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<button class="home" aria-label="Torna alla homepage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><div class="day"></div><div class="coll hidden" role="button" aria-label="Le tue polaroid" title="Le tue polaroid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
+    root.innerHTML = `<button class="home" aria-label="Torna alla homepage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5v-5.5h4v5.5h4.5V10"/></svg></button><button class="snd" aria-label="Audio"></button><div class="day"></div><div class="coll hidden" role="button" aria-label="Le tue polaroid" title="Le tue polaroid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3" width="13" height="16" rx="1.5" transform="rotate(-8 10 11)"/><rect x="7" y="5" width="13" height="16" rx="1.5" fill="#fff"/><rect x="9" y="7" width="9" height="8" rx="1"/></svg><b></b></div><div class="bars">${Object.entries(VARS).map(([k, v]) =>
       `<div class="bar ${v.cls}" data-k="${k}"><label>${v.label}</label><div class="track"><div class="fill"></div></div></div>`).join('')}</div>`;
     onVarChange((k, d) => this.bump(k, d));
     this.onHome = null;
     root.querySelector('.home').addEventListener('click', () => this.confirmHome());
     root.querySelector('.coll').addEventListener('click', () => this.showPolaroids());
+    // audio acceso / spento (la scelta resta salvata nel browser)
+    const snd = root.querySelector('.snd');
+    const paint = () => { snd.innerHTML = isMuted() ? SND_OFF : SND_ON; snd.classList.toggle('off', isMuted()); snd.setAttribute('aria-label', isMuted() ? 'Attiva l\'audio' : 'Disattiva l\'audio'); };
+    snd.addEventListener('click', () => { setMuted(!isMuted()); paint(); }); paint();
     this.polCache = new Map();
     if (location.hash === '#debug') this.debug();
   }
@@ -73,6 +81,7 @@ export class HUD {
     this.refresh();
     const bar = this.root.querySelector(`.bar[data-k="${k}"]`);
     bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash');
+    if (d > 0) sfx('barra', 0.15);   // suono della barra che sale
     // nessun numero (+1, +5…): la variazione si vede solo dal riempimento della barra
   }
   debug() {

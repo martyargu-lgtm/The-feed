@@ -1,5 +1,6 @@
 // Avvio del gioco e collegamento delle scene.
 import { fitStage, el, goFullscreen, fadeToWhite } from './stage.js';
+import { shower, rubEnd } from './audio.js';   // colonna sonora ed effetti sonori
 import { start, setView } from './engine.js';
 import { state, load, restore, resetState, clearSave } from './state.js';
 import { HUD } from './hud.js';
@@ -68,6 +69,7 @@ hud.onHome = () => fadeToWhite(() => {
 
 // homepage «Le tue giornate» dal pulsante casa: GIOCA riprende la partita dall'ultimo salvataggio
 function goHome() {
+  shower(false); rubEnd();   // si spengono i suoni della skincare rimasti accesi
   const saved = load();
   if (!saved) { splash(true); return; }          // nessuna partita salvata: si torna alla premessa
   restore(saved);

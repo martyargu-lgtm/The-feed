@@ -149,6 +149,10 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:'Lexe
 /* HUD */
 #hud .home{position:absolute;left:48px;top:28px;width:76px;height:76px;border-radius:50%;border:0;background:#fff;color:var(--pink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.1);pointer-events:auto;cursor:pointer;transition:transform .15s}
 #hud .home:active{transform:scale(.92)}
+#hud .snd{position:absolute;left:140px;top:28px;width:76px;height:76px;border-radius:50%;border:0;background:#fff;color:var(--pink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.1);pointer-events:auto;cursor:pointer;transition:transform .15s}
+#hud .snd:active{transform:scale(.92)}
+#hud .snd svg{width:40px;height:40px}
+#hud .snd.off{color:#b9a4ad}
 #hud .home svg{width:42px;height:42px}
 #hud .day{position:absolute;left:48px;top:120px;background:var(--pink);color:#fff;font-weight:500;font-size:38px;padding:14px 34px;border-radius:999px;letter-spacing:.02em}
 #hud .bars{position:absolute;right:66px;top:34px;width:440px}

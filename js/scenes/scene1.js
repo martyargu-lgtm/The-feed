@@ -15,6 +15,7 @@ import { postComments } from '../postComments.js';
 import { GiuliaTalk, typewriter } from '../dialogue.js';
 import { FaceFX } from '../faceFX.js';
 import { PRODUCTS, GRID, skinOutcome, skinComment, OUTCOME_LABEL, OUTCOME_APPROVAL, stepsInOrder, likesFor } from '../products.js';
+import { sfx, shower, rubStart, rubMove, rubEnd } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -298,23 +299,23 @@ async function routine(room, fx, seq, ticks) {
     fx.setZones(P.zones.filter(z => !(fringe && z === 'fronte')));
     if (P.fx === 'melt') {
       say(`Trascina ${artOf(id)} sulle zone tratteggiate`);
-      await dragProduct(room, fx, layer, ticks, id, (x, y) => { const z = fx.zoneAt(x, y); if (z) { z.done = true; fx.melt(z.id, P); } return fx.zones.every(z => z.done); });
+      await dragProduct(room, fx, layer, ticks, id, (x, y) => { const z = fx.zoneAt(x, y); if (z) { if (!z.done) sfx('crema'); z.done = true; fx.melt(z.id, P); } return fx.zones.every(z => z.done); });
       await wait(1300);
     } else {
       const scrub = P.fx === 'scrub';
       say(`Trascina ${artOf(id)} sulle zone tratteggiate`);
-      await dragProduct(room, fx, layer, ticks, id, (x, y) => { const z = fx.zoneAt(x, y); if (z && !z.hit) { z.hit = true; fx.dollop(fx.zoneModel(z.id).x, fx.zoneModel(z.id).y, scrub); } return fx.zones.every(z => z.hit); });
+      await dragProduct(room, fx, layer, ticks, id, (x, y) => { const z = fx.zoneAt(x, y); if (z && !z.hit) { z.hit = true; sfx('crema'); fx.dollop(fx.zoneModel(z.id).x, fx.zoneModel(z.id).y, scrub); } return fx.zones.every(z => z.hit); });
       say('Strofina con movimenti circolari sulle zone tratteggiate');
       await rubFace(room, fx, layer, scrub);
       say('Muovi il doccino a destra e a sinistra per risciacquare');
       await rinseFace(room, fx, layer, ticks);
-      say('Il panno asciuga il viso…');
+      say('Il panno asciuga il viso…'); sfx('panno', 0.45);
       await towel(room, fx, ticks);
     }
     fx.setZones([]);
   }
   layer.querySelectorAll('.st').forEach(n => { n.classList.remove('on'); n.classList.add('ok'); });
-  say(seq.length === 1 ? 'Skincare completata!' : 'Routine completata!');
+  say(seq.length === 1 ? 'Skincare completata!' : 'Routine completata!'); sfx('pelle');
   await wait(1100);
   layer.remove();
 }
@@ -355,7 +356,7 @@ function dragProduct(room, fx, layer, ticks, id, onFace) {
       if (finished) { hit.remove(); setTimeout(() => { ticks.delete(tick); room.level.root.remove(holder); done(); }, 300); }
     };
     hit.querySelector('.hit').addEventListener('pointerdown', (e) => {
-      e.preventDefault(); drag = e.pointerId; ptr = stagePt(e); cur = { ...ptr }; hit.classList.add('drag');
+      e.preventDefault(); drag = e.pointerId; ptr = stagePt(e); cur = { ...ptr }; hit.classList.add('drag'); sfx('tappo');
       addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
     });
   });
@@ -369,19 +370,19 @@ function rubFace(room, fx, layer, scrub) {
     const finger = pad.querySelector('.finger'), bar = pad.querySelector('.meter i');
     let last = null, id = null;
     const prog = () => fx.zones.reduce((a, z) => a + z.prog, 0) / fx.zones.length;
-    pad.addEventListener('pointerdown', (e) => { id = e.pointerId; last = stagePt(e); pad.setPointerCapture(id); finger.classList.add('on'); });
+    pad.addEventListener('pointerdown', (e) => { id = e.pointerId; last = stagePt(e); pad.setPointerCapture(id); finger.classList.add('on'); rubStart(scrub ? 'scrub' : 'schiuma'); rubMove(last.x, last.y); });
     pad.addEventListener('pointermove', (e) => {
       const p = stagePt(e);
       finger.style.left = p.x + 'px'; finger.style.top = p.y + 'px';
       if (e.pointerId !== id || !last) return;
-      const d = Math.hypot(p.x - last.x, p.y - last.y); last = p;
+      const d = Math.hypot(p.x - last.x, p.y - last.y); last = p; rubMove(p.x, p.y);
       if (d < 0.5) return;
       const f = fx.fromScreen(p.x, p.y, room.camera);
       if (f) fx.rub(f.x, f.y, d, scrub);
       bar.style.width = Math.round(prog() * 100) + '%';
-      if (prog() >= 0.9 || fx.zones.every(z => z.done)) { fx.zones.forEach(z => { z.done = true; z.prog = 1; }); bar.style.width = '100%'; pad.remove(); done(); }
+      if (prog() >= 0.9 || fx.zones.every(z => z.done)) { fx.zones.forEach(z => { z.done = true; z.prog = 1; }); bar.style.width = '100%'; pad.remove(); rubEnd(); done(); }
     });
-    const up = (e) => { if (e.pointerId === id) { id = null; last = null; finger.classList.remove('on'); } };
+    const up = (e) => { if (e.pointerId === id) { id = null; last = null; finger.classList.remove('on'); rubEnd(); } };
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   });
 }
@@ -407,7 +408,7 @@ function rinseFace(room, fx, layer, ticks) {
     const sh = showerModel(); holder.add(sh); room.level.root.add(holder);
     const sprays = [], wet = mat('#bfe4f2', { opacity: 0.85, unlit: true });
     for (let i = 0; i < 26; i++) { const n = mesh(sphere(8, 6), wet, false); n.visible = false; room.level.root.add(n); sprays.push({ n, life: 0, p: [0, 0, 0], v: [0, 0, 0] }); }
-    fx.startRinse();
+    fx.startRinse(); shower(true);
     let x = c.x, vx = 0, id = null, lx = 0, lastCheck = 0, run = alive, fall = 0, enter = 0, leaving = false;
     const onDown = (e) => { id = e.pointerId; lx = stagePt(e).x; };
     const onMove = (e) => { if (e.pointerId !== id) return; const p = stagePt(e); vx = p.x - lx; x = Math.max(c.x - 300, Math.min(c.x + 300, x + vx)); lx = p.x; };
@@ -446,7 +447,7 @@ function rinseFace(room, fx, layer, ticks) {
     ticks.add(tick);
     let cleaned = false;
     const cleanup = () => {
-      if (cleaned) return; cleaned = true;
+      if (cleaned) return; cleaned = true; shower(false);
       removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp);
       ticks.delete(tick); room.level.root.remove(holder); sprays.forEach(p => room.level.root.remove(p.n));
       if (run.on) done();

@@ -19,6 +19,7 @@ import { PhoneUI } from './scene2.js';
 import { BR, buildNightRoom, wallPolaroid, wallLayout } from '../scene7world.js';
 import { MOMENTS, selfieCanvas } from '../scene7posts.js';
 import { showDays } from './days.js';
+import { sfx } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -210,7 +211,7 @@ async function instagram(ctx, posts) {
   // REVISIONE 30/11: si può mettere «mi piace» ai post (cuore sotto la foto, oppure doppio tocco sulla foto)
   const liked = new Set();
   const like = (post, on = !liked.has(post.dataset.id)) => {
-    const id = post.dataset.id; if (on) liked.add(id); else liked.delete(id);
+    const id = post.dataset.id; if (on && !liked.has(id)) sfx('like'); if (on) liked.add(id); else liked.delete(id);
     post.classList.toggle('liked', on);
     const b = post.querySelector('.ig-like'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     if (on) { const big = post.querySelector('.ig-big'); big.classList.remove('show'); void big.offsetWidth; big.classList.add('show'); }

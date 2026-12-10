@@ -27,6 +27,7 @@ import { postComments } from '../postComments.js';
 import { buildShop, SHOP, shopBag, addSofa, SOFA } from '../scene5world.js';
 import { buildLivingRoom } from '../scene3world.js';
 import { OUTFIT, ITEM, fitted } from '../shopItems.js';
+import { sfx } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -88,7 +89,7 @@ async function phonePart({ bindRoom }) {
   });
   // dopo pranzo, un momento di relax: poi la notifica fa vibrare il telefono
   await wait(1300);
-  const buzz = { t: 0 };
+  const buzz = { t: 0 }; sfx('notifica');
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
   const ticks = new Set();

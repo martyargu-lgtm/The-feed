@@ -17,6 +17,7 @@ import { buildKitchen, buildBar, handPhone, roundedFrame, starGeo, foodModel, pa
 import { runQuestionnaire } from './questionnaire.js';
 import { runHome, abortHome } from './scene2home.js';
 import { heartGeo } from '../homeBreakfast.js';
+import { sfx } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -89,7 +90,7 @@ async function kitchen({ hud, controls, bindRoom }) {
   });
   await wait(1100);
   // vibrazione della notifica: il telefono in mano trema un attimo
-  const buzz = { t: 0 };
+  const buzz = { t: 0 }; sfx('notifica');
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
 
