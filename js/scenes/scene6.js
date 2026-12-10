@@ -29,6 +29,7 @@ import { PRESETS } from '../presets.js';
 import { buildLivingRoom } from '../scene3world.js';
 import { NK, buildNonnaKitchen, INGREDIENTS, RECIPE, TEGLIA, teglia, lasagnaFill, lasagnaSlice, dinnerPlate, waterGlass, cutlery, recipeBook } from '../scene6world.js';
 import { sfx } from '../audio.js';
+import { oven as ovenSound, rubStart, rubMove, rubEnd } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -89,7 +90,7 @@ async function phonePart({ bindRoom }) {
     phoneProp = room.avatar.holdProp(handPhone('19.00').at(0.012, -0.1, 0.0).rot(0, Math.PI / 2, 0));
   });
   await wait(1300);
-  const buzz = { t: 0 }; sfx('notifica');
+  const buzz = { t: 0 };
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
   const ticks = new Set();
@@ -236,6 +237,7 @@ async function recipePhase(ctx) {
   N.scale = [0.001, 0.001, 0.001];
   await stTween(st, 450, (e) => { const s = Math.max(0.001, S * e * (1 + 0.08 * Math.sin(e * Math.PI))); N.scale = [s, s, s]; });
   await wait(700);
+  sfx('pagina');   // il ricettario si apre
   await stTween(st, 1100, (e) => { book.cover.rotation = [0, 0, Math.PI * e]; book.node.position = [-0.12 + 0.12 * e, 0, 0]; });
   // la ricetta resta visibile per 5 secondi, con un piccolo timer
   const timer = el('<div class="s6-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bg"/><circle cx="50" cy="50" r="42" class="fg"/></svg><b>5</b></div>'); b.appendChild(timer);
@@ -252,6 +254,7 @@ async function recipePhase(ctx) {
     st.ticks.add(f);
   });
   timer.remove();
+  sfx('pagina');   // e si richiude
   await stTween(st, 800, (e) => { book.cover.rotation = [0, 0, Math.PI * (1 - e)]; book.node.position = [-0.12 * e, 0, 0]; });
   ctx.board = W;
 }
@@ -283,7 +286,7 @@ async function orderPhase(ctx) {
       // il ragù si può usare due volte: trascinandolo ne resta una copia al suo posto
       let node = it.n;
       if (it.id === 'ragu') { node = new Node(); node.add(INGREDIENTS.ragu.make()); node.rotation = [TILT, 0, 0]; node.scale = [S, S, S]; st.root.add(node); }
-      drag = { it, node, pid: e.pointerId }; b.setPointerCapture(e.pointerId); move(e);
+      drag = { it, node, pid: e.pointerId }; b.setPointerCapture(e.pointerId); sfx('pick'); move(e);
     };
     const move = (e) => { if (!drag || e.pointerId !== drag.pid) return; const p = stagePt(e), q = st.at(p.x, p.y); drag.node.position = [q[0], q[1], 1.5]; };
     const up = async (e) => {
@@ -292,7 +295,7 @@ async function orderPhase(ctx) {
       const p = stagePt(e), slot = slots.find(s => !s.id && Math.abs(p.x - s.x) < 150 && Math.abs(p.y - s.y) < 190);
       const k = slot ? slots.indexOf(slot) : -1;
       if (slot && RECIPE[k] === it.id) {
-        slot.id = it.id; slot.el.classList.add('ok'); filled++;
+        slot.id = it.id; slot.el.classList.add('ok'); filled++; sfx('giusto');
         if (it.id !== 'ragu') it.used = true;
         const from = node.position.slice(), to = st.at(slot.x, slot.y + 25);
         await stTween(st, 260, (t) => { node.position = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, 1.5 * (1 - t)]; const s = S * (1 - 0.15 * t); node.scale = [s, s, s]; });
@@ -300,7 +303,7 @@ async function orderPhase(ctx) {
         return;
       }
       // [SE SBAGLIA] l'ingrediente (la vaschetta) torna al suo posto
-      if (slot) { errors++; slot.el.classList.remove('no'); void slot.el.offsetWidth; slot.el.classList.add('no'); }
+      if (slot) { errors++; sfx('sbagliato'); slot.el.classList.remove('no'); void slot.el.offsetWidth; slot.el.classList.add('no'); }
       const from = node.position.slice(), to = st.at(...it.home);
       await stTween(st, 320, (t) => { node.position = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, 1.5 * (1 - t)]; });
       if (node !== it.n) st.root.remove(node);
@@ -311,7 +314,7 @@ async function orderPhase(ctx) {
   });
   await done;
   setFlag('scena6.ricetta', { errori: errors });
-  const ok = el('<div class="s6-ok pop">Perfetto!</div>'); b.appendChild(ok);
+  const ok = el('<div class="s6-ok pop">Perfetto!</div>'); b.appendChild(ok); sfx('perfetto');
   await wait(1300);
   ctx.board = W;
 }
@@ -352,14 +355,14 @@ async function assemble(ctx) {
         if (drag) return;
         const p = stagePt(e), hit = items.find((x, j) => j >= k && Math.hypot(x.x - p.x, x.y - p.y) < 120);
         if (!hit) return;
-        if (hit !== it) { hit.lab.classList.remove('shake'); void hit.lab.offsetWidth; hit.lab.classList.add('shake'); showTip(tip, 'Segui l’ordine dei numeri!'); return; }
-        drag = { pid: e.pointerId }; b.setPointerCapture(e.pointerId); move(e);
+        if (hit !== it) { sfx('sbagliato'); hit.lab.classList.remove('shake'); void hit.lab.offsetWidth; hit.lab.classList.add('shake'); showTip(tip, 'Segui l’ordine dei numeri!'); return; }
+        drag = { pid: e.pointerId }; b.setPointerCapture(e.pointerId); sfx('pick'); move(e);
       };
       const move = (e) => { if (!drag || e.pointerId !== drag.pid) return; const p = stagePt(e), q = st.at(p.x, p.y); it.n.position = [q[0], q[1], 1.5]; };
       const up = async (e) => {
         if (!drag || e.pointerId !== drag.pid) return; drag = null;
         const p = stagePt(e), inDish = Math.abs(p.x - DISH.x) < 270 && Math.abs(p.y - DISH.y) < 190;
-        if (inDish) { cleanup(); res(); return; }
+        if (inDish) { sfx(it.id === 'sfoglia' ? 'sfoglia' : 'plop'); cleanup(); res(); return; }
         const from = it.n.position.slice(), to = st.at(it.x, it.y);
         await stTween(st, 300, (t) => { it.n.position = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, 1.5 * (1 - t)]; });
       };
@@ -380,7 +383,7 @@ async function assemble(ctx) {
   }
   items.forEach(x => x.lab.remove());
   setFlag('scena6.teglia', true);
-  setObj('La teglia è pronta! Ora va in forno.');
+  setObj('La teglia è pronta! Ora va in forno.'); sfx('perfetto');
   await wait(1500);
   ctx.board = W;
 }
@@ -444,12 +447,13 @@ async function spreadLayer(st, b, dish, layers, id, y, bar) {
       const s = Math.max(0.001, 1 - f * 1.4); blob.scale = [s, s, s];
       if (f >= 0.9) finish();
     };
-    const down = (e) => { on = e.pointerId; last = null; b.setPointerCapture(e.pointerId); paint(e); };
-    const move = (e) => { if (on === e.pointerId) paint(e); };
-    const up = (e) => { if (on === e.pointerId) { on = null; last = null; } };
+    const mode = id === 'parmigiano' ? 'parmigiano' : 'sugo';   // ragù e besciamella cremosi, parmigiano granuloso
+    const down = (e) => { on = e.pointerId; last = null; b.setPointerCapture(e.pointerId); rubStart(mode); paint(e); };
+    const move = (e) => { if (on === e.pointerId) { const p = stagePt(e); rubMove(p.x, p.y); paint(e); } };
+    const up = (e) => { if (on === e.pointerId) { on = null; last = null; rubEnd(); } };
     const finish = () => {
       b.removeEventListener('pointerdown', down); b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up);
-      g2.drawImage(pat, 0, 0); cv._ver++; layers.remove(blob); fill.style.width = '100%';
+      rubEnd(); g2.drawImage(pat, 0, 0); cv._ver++; layers.remove(blob); fill.style.width = '100%';
       res();
     };
     b.addEventListener('pointerdown', down); b.addEventListener('pointermove', move);
@@ -476,25 +480,32 @@ async function oven(ctx) {
   await wait(500);
   // lo sportello si apre, la teglia entra nel forno, lo sportello si chiude
   L.ovenLight.visible = true; st0.setLight(true);   // aprendo lo sportello si accende la luce interna: il vano è scuro e profondo
+  sfx('fornoApre');
   await tween(650, (e) => { door.rotation = [1.45 * e, 0, 0]; });
   const a = tray.position.slice(), m = [sx, 0.62, sz + 0.62], b2 = [sx, st0.rackY + 0.004, sz + st0.cavityZ];   // sulla griglia, ben dentro al vano
   await tween(700, (e) => { tray.position = [a[0] + (m[0] - a[0]) * e, a[1] + (m[1] - a[1]) * e + Math.sin(e * Math.PI) * 0.06, a[2] + (m[2] - a[2]) * e]; });
+  sfx('teglia');   // la teglia scivola sulla griglia
   await tween(800, (e) => { tray.position = [m[0], m[1] + (b2[1] - m[1]) * e, m[2] + (b2[2] - m[2]) * e]; });
   await wait(window.__s6fast ? 300 : 900);   // la lasagna appoggiata sulla griglia, ben visibile
   await tween(650, (e) => { door.rotation = [1.45 * (1 - e), 0, 0]; });
+  sfx('fornoChiude');
   // [AZIONE] il tempo scorre: orologio che gira veloce, la lasagna si dora dietro al vetro
   const clock = el('<div class="s6-clock"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><line class="h" x1="50" y1="50" x2="50" y2="26"/><line class="m" x1="50" y1="50" x2="50" y2="14"/></svg><b>40 min</b></div>');
   ui().appendChild(clock);
   const mh = clock.querySelector('.m'), hh = clock.querySelector('.h');
+  ovenSound((window.__s6fast ? 600 : 3200) / 1000);   // ronzio e timer del forno, poi il «ding»
   await tween(window.__s6fast ? 600 : 3200, (e, t) => { mh.setAttribute('transform', `rotate(${t * 720} 50 50)`); hh.setAttribute('transform', `rotate(${t * 60} 50 50)`); las.setCook(t); });
   clock.classList.add('out'); setTimeout(() => clock.remove(), 600);
   // la lasagna esce fumante e si appoggia sul piano della cucina
+  sfx('fornoApre', 0.3);
   await tween(600, (e) => { door.rotation = [1.45 * e, 0, 0]; });
   await wait(window.__s6fast ? 200 : 600);
   const c = tray.position.slice(), d = [sx + 0.72, 0.92, sz + 0.02];
+  sfx('teglia');
   await tween(800, (e) => { tray.position = [c[0], c[1] + (m[1] - c[1]) * e, c[2] + (m[2] - c[2]) * e]; });
   await tween(800, (e) => { tray.position = [m[0] + (d[0] - m[0]) * e, m[1] + (d[1] - m[1]) * e + Math.sin(e * Math.PI) * 0.06, m[2] + (d[2] - m[2]) * e]; });
   await tween(500, (e) => { door.rotation = [1.45 * (1 - e), 0, 0]; });
+  sfx('fornoChiude'); sfx('sfrigolio', 0.2);   // la lasagna fumante sfrigola
   L.ovenLight.visible = false; st0.setLight(false);
   room.shot = { pos: [sx + 0.95, 1.3, sz + 0.95], target: [sx + 0.72, 0.98, sz + 0.02], fov: 40 };
   const steam = addSteam(ctx, tray, 1.0);
@@ -524,7 +535,7 @@ async function doorbell(ctx) {
   await wait(700);
   // [EVENTO] suona il campanello
   const bell = el(`<div class="s6-bell"><svg viewBox="0 0 64 64"><path d="M32 8c-9 0-15 7-15 16v11l-5 8h40l-5-8V24c0-9-6-16-15-16z" fill="#f2c14e"/><circle cx="32" cy="50" r="5" fill="#d99a2b"/></svg><b>Din don!</b></div>`);
-  ui().appendChild(bell);
+  ui().appendChild(bell); sfx('campanello');
   await wait(1700); bell.classList.add('out'); setTimeout(() => bell.remove(), 500);
   faceTo(npcs.nonna, room.avatar.root.position);
   await say(ctx, npcs.nonna, NONNA, 'È arrivata tua cugina! Vai ad aprire tesoro');
@@ -541,6 +552,7 @@ async function openDoor(ctx) {
     room.shot = { pos: [1.3, 1.5, 0.4], target: [2.75, 1.3, 1.3], fov: 44, snap: true };   // dietro, di lato: lei davanti alla porta, la porta che si apre
   });
   await wait(500);
+  sfx('porta');
   await tween(900, (e) => { room.level.doorLeaf.rotation = [0, 1.55 * e, 0]; });
   // REVISIONE (30/11 bis): Matilde entra CAMMINANDO verso la protagonista (passi veri, non scivola) e si presenta
   await walkIn(ma, S.matildeOut, S.matildeIn, ctx.anims, 0.75);

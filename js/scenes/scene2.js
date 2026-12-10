@@ -90,7 +90,7 @@ async function kitchen({ hud, controls, bindRoom }) {
   });
   await wait(1100);
   // vibrazione della notifica: il telefono in mano trema un attimo
-  const buzz = { t: 0 }; sfx('notifica');
+  const buzz = { t: 0 };
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
 
@@ -152,7 +152,7 @@ export class PhoneUI {
     };
     ticks.add(this.tick); this.tick(0);
   }
-  rise() { this.dir = 1; return wait(700); }
+  rise() { this.dir = 1; if (this.scr.classList.contains('lock')) sfx('notifica', 0.3); return wait(700); }   // la notifica suona quando compare il telefono
   async drop() { this.dir = -1; await wait(750); this.ticks.delete(this.tick); this.room.level.root.remove(this.holder); this.el.remove(); }
   lock(icon, { time = '7.00', name = 'GIORGIA', count = 1 } = {}) {
     this.scr.className = 'ph-scr lock';
@@ -185,7 +185,7 @@ export class PhoneUI {
     opts.forEach(o => box.appendChild(el(`<button class="ph-btn ph-opt pop" data-id="${o.id}">${o.label}</button>`)));
     return new Promise(r => box.querySelectorAll('.ph-opt').forEach(b => b.addEventListener('click', () => {
       box.innerHTML = '';
-      body.appendChild(el(`<div class="msg out pop">${b.textContent}</div>`));
+      body.appendChild(el(`<div class="msg out pop">${b.textContent}</div>`)); sfx('inviato');
       r(b.dataset.id);
     }, { once: true })));
   }

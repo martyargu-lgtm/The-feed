@@ -1,7 +1,7 @@
 // AUDIO: colonna sonora «Caffè delle 8» (bossa nova) ed effetti sonori, tutto generato con la Web Audio API
 // (nessun file audio, nessun diritto d'autore). La musica parte al primo tocco ed è tenuta bassa sotto gli effetti.
 // Uso: import { sfx, shower, rubStart, rubMove, rubEnd } from './audio.js';
-//      sfx('notifica' | 'like' | 'scatto' | 'barra' | 'interagisci' | 'panno' | 'tappo' | 'crema' | 'pelle', ritardoSecondi?)
+//      sfx(nome, ritardoSecondi?) — nomi in SFX qui sotto; footstep(), pour(), oven(), shower(), rubStart/rubMove/rubEnd
 
 const MUSIC_LEVEL = 0.26;   // volume della musica (gli effetti stanno a 1): bassa, non copre gli effetti
 const SFX_LEVEL = 1;
@@ -133,6 +133,41 @@ const SFX = {
     const t2 = t + 0.11; click(b, t2, 0.9, r2, 45, 0.5); rattle(b, t2, 3, 0.9, r2, 35); },
   barra: (b, t) => { const g = gain(b.wet); env(g, t, 0.02, 0.12, 0.4); const o = osc('sine', 523, t, t + 0.45, g); o.frequency.setValueAtTime(523, t); o.frequency.exponentialRampToValueAtTime(1046, t + 0.35); I.kalimba(b, t + 0.35, 96, 0.7); },
   interagisci: (b, t) => { const g = gain(b.dry); env(g, t, 0.003, 0.15, 0.09); const o = osc('sine', 600, t, t + 0.12, g); o.frequency.setValueAtTime(600, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.06); },
+  // telefono e negozio
+  inviato: (b, t) => { const g = gain(b.wet); env(g, t, 0.01, 0.1, 0.16); const f = filt('bandpass', 900, 1.2, g); f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.15); noise(t, 0.2, f);
+    const p = gain(b.wet); env(p, t + 0.12, 0.003, 0.12, 0.12); const o = osc('sine', 1180, t + 0.12, t + 0.3, p); o.frequency.setValueAtTime(1180, t + 0.12); o.frequency.exponentialRampToValueAtTime(1580, t + 0.18); },
+  acquisto: (b, t) => { [[88, 0], [95, 0.11], [100, 0.22]].forEach(([m, dt]) => I.glock(b, t + dt, m - 12, 0.9, dt ? 0.25 : -0.25));
+    for (let k = 0; k < 7; k++) { const T = t + 0.05 + k * 0.035 + Math.random() * 0.015, g = gain(b.wet); env(g, T, 0.001, 0.05, 0.12); osc('sine', 3800 + Math.random() * 2500, T, T + 0.14, g); } },
+  // matcha
+  latta: (b, t) => { const g = gain(b.wet); env(g, t, 0.001, 0.12, 0.25); osc('sine', 2350, t, t + 0.3, g); osc('sine', 3710, t, t + 0.2, gain(g, 0.5));
+    const c = gain(b.dry); env(c, t, 0.0005, 0.15, 0.01); noise(t, 0.02, filt('bandpass', 2500, 2, c)); },
+  polvere: (b, t) => { const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); noise(t, 0.45, filt('bandpass', 5500, 0.8, g)); },
+  tazza: (b, t) => { const g = gain(b.wet); env(g, t, 0.001, 0.1, 0.18); osc('sine', 1850, t, t + 0.22, g); osc('sine', 2900, t, t + 0.12, gain(g, 0.4));
+    const c = gain(b.dry); env(c, t, 0.001, 0.12, 0.03); noise(t, 0.04, filt('lowpass', 900, 0.7, c)); },
+  // ingredienti e cucina
+  pick: (b, t) => { const g = gain(b.dry); env(g, t, 0.002, 0.09, 0.06); const o = osc('sine', 520, t, t + 0.09, g); o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.05); },
+  giusto: (b, t) => { const g = gain(b.wet); env(g, t, 0.002, 0.13, 0.25); osc('sine', 660, t, t + 0.3, g); const g2 = gain(b.wet); env(g2, t + 0.08, 0.002, 0.11, 0.3); osc('sine', 990, t + 0.08, t + 0.4, g2); },
+  sbagliato: (b, t) => { const g = gain(b.dry); env(g, t, 0.004, 0.12, 0.18); const o = osc('triangle', 220, t, t + 0.25, filt('lowpass', 900, 0.7, g)); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.2); },
+  perfetto: (b, t) => [84, 88, 91, 96].forEach((m, i) => I.glock(b, t + i * 0.08, m - 12, 0.75, i % 2 ? 0.3 : -0.3)),
+  topping: (b, t) => { const g = gain(b.wet); env(g, t, 0.002, 0.1, 0.08); const o = osc('sine', 320, t, t + 0.1, g); o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.06); },
+  plop: (b, t) => { const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); noise(t, 0.32, filt('bandpass', 450, 3, g));
+    for (let k = 0; k < 3; k++) bubble(b, t + 0.03 + k * 0.06, 180 + Math.random() * 160, 0.1, 1.7, 0.06); },
+  sfoglia: (b, t) => { for (let k = 0; k < 3; k++) { const T = t + k * 0.12, g = gain(b.dry); env(g, T, 0.002, 0.3, 0.07); noise(T, 0.1, filt('bandpass', 1100, 1, g)); } },
+  pagina: (b, t) => { const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    const f = filt('bandpass', 2500, 0.6, g); f.frequency.setValueAtTime(1500, t); f.frequency.linearRampToValueAtTime(4000, t + 0.6); noise(t, 0.75, f); },
+  fornoApre: (b, t) => { const g = gain(b.wet); env(g, t, 0.05, 0.05, 0.5); const o = osc('sawtooth', 180, t, t + 0.6, filt('bandpass', 900, 6, g)); o.frequency.setValueAtTime(170, t); o.frequency.linearRampToValueAtTime(240, t + 0.5);
+    const c = gain(b.dry); env(c, t + 0.55, 0.002, 0.3, 0.12); osc('sine', 110, t + 0.55, t + 0.7, c); noise(t + 0.55, 0.05, filt('bandpass', 1400, 1.5, gain(b.dry, 0.25))); },
+  fornoChiude: (b, t) => { const c = gain(b.dry); env(c, t, 0.002, 0.26, 0.15); osc('sine', 95, t, t + 0.2, c); const n = gain(b.wet); env(n, t, 0.001, 0.25, 0.06); noise(t, 0.08, filt('bandpass', 1200, 1.2, n));
+    const r = gain(b.wet); env(r, t, 0.002, 0.04, 0.4); osc('sine', 1560, t, t + 0.45, r); },
+  teglia: (b, t) => { const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.1); g.gain.linearRampToValueAtTime(0.0001, t + 0.6);
+    const f = filt('bandpass', 2800, 4, g); f.frequency.setValueAtTime(2400, t); f.frequency.linearRampToValueAtTime(3300, t + 0.6); noise(t, 0.65, f); },
+  ding: (b, t) => { [0, 0.02].forEach((dt, i) => { const g = gain(b.wet); env(g, t + dt, 0.002, 0.16, 1.6); osc('sine', i ? 3960 : 2640, t + dt, t + 1.7, g); }); },
+  campanello: (b, t) => { [[76, 0], [72, 0.55]].forEach(([m, dt]) => { const f = mtof(m), g = gain(b.wet); env(g, t + dt, 0.003, 0.22, 1.3); osc('sine', f, t + dt, t + dt + 1.4, g); osc('sine', f * 2.01, t + dt, t + dt + 0.7, gain(g, 0.25)); osc('sine', f * 3.02, t + dt, t + dt + 0.3, gain(g, 0.1)); }); },
+  porta: (b, t) => { const c = gain(b.dry); env(c, t, 0.001, 0.25, 0.04); noise(t, 0.05, filt('bandpass', 1800, 2, c)); osc('sine', 520, t, t + 0.05, gain(c, 0.4));
+    const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t + 0.1); g.gain.linearRampToValueAtTime(0.05, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 0.9);
+    const o = osc('sawtooth', 140, t + 0.1, t + 0.95, filt('bandpass', 700, 8, g)); o.frequency.setValueAtTime(130, t + 0.1); o.frequency.linearRampToValueAtTime(190, t + 0.9); },
+  sfrigolio: (b, t) => { const g = gain(b.dry); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.1); g.gain.linearRampToValueAtTime(0.0001, t + 2.2); noise(t, 2.3, filt('highpass', 3500, 0.7, g));
+    for (let k = 0; k < 40; k++) { const T = t + Math.random() * 2, c = gain(b.dry); env(c, T, 0.0005, 0.035 * (1 - (T - t) / 2.3), 0.004); noise(T, 0.01, filt('bandpass', 3000 + Math.random() * 5000, 3, c)); } },
   // skincare
   panno: (b, t) => { const g = gain(b.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.16); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
     const f = filt('bandpass', 700, 0.7, filt('lowpass', 2500, 0.5, g)); f.frequency.setValueAtTime(600, t); f.frequency.linearRampToValueAtTime(1300, t + 0.2); f.frequency.linearRampToValueAtTime(800, t + 0.55); noise(t, 0.6, f); },
@@ -148,6 +183,38 @@ export function sfx(name, delay = 0) {
   if (window.__sfxLog) window.__sfxLog.push(name);   // solo per le prove
   if (!ctx || ctx.state !== 'running' || muted || !SFX[name]) return;
   try { SFX[name](sfxBus, ctx.currentTime + 0.02 + delay); } catch (e) { }
+}
+
+// passi della protagonista (alternati sinistra/destra)
+let stepSide = 1;
+export function footstep(v = 1) {
+  if (window.__sfxLog) window.__sfxLog.push('passo');   // solo per le prove
+  if (!ctx || ctx.state !== 'running' || muted) return;
+  const t = ctx.currentTime + 0.01, a = Math.min(1, v) * (0.85 + Math.random() * 0.3);
+  stepSide = -stepSide; const pn = ctx.createStereoPanner(); pn.pan.value = stepSide * 0.15; pn.connect(sfxBus.dry);
+  const g = gain(pn); env(g, t, 0.002, 0.16 * a, 0.07); noise(t, 0.09, filt('bandpass', 900 + Math.random() * 300, 1.1, g));
+  const th = gain(pn); env(th, t, 0.002, 0.18 * a, 0.05); osc('sine', 85 + Math.random() * 15, t, t + 0.08, th);
+  const c = gain(pn); env(c, t + 0.012, 0.0008, 0.05 * a, 0.012); noise(t + 0.012, 0.02, filt('bandpass', 3200, 2, c));
+}
+// liquido versato per `dur` secondi ('acqua' dal bollitore, 'matcha' nella tazza): il suono sale mentre il recipiente si riempie
+export function pour(dur, kind = 'acqua') {
+  if (window.__sfxLog) window.__sfxLog.push('versa-' + kind);   // solo per le prove
+  if (!ctx || ctx.state !== 'running' || muted) return;
+  const t = ctx.currentTime + 0.02, thick = kind === 'matcha';
+  const g = gain(sfxBus.wet); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(thick ? 0.16 : 0.2, t + 0.12); g.gain.setValueAtTime(thick ? 0.16 : 0.2, t + dur - 0.15); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.1);
+  const f = filt('bandpass', 600, 3, g); f.frequency.setValueAtTime(thick ? 420 : 600, t); f.frequency.linearRampToValueAtTime(thick ? 950 : 1500, t + dur); noise(t, dur + 0.15, f);
+  const n = Math.round(dur * (thick ? 10 : 16));
+  for (let k = 0; k < n; k++) bubble(sfxBus, t + Math.random() * dur, (thick ? 300 : 500) + Math.random() * (thick ? 500 : 900) + 500 * (k / n), 0.035, 1.8, 0.04);
+}
+// forno acceso mentre il tempo scorre: ronzio e ticchettio del timer, poi il «ding»
+export function oven(dur) {
+  if (window.__sfxLog) window.__sfxLog.push('forno');   // solo per le prove
+  if (!ctx || ctx.state !== 'running' || muted) return;
+  const t = ctx.currentTime + 0.02;
+  const g = gain(sfxBus.dry); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.3); g.gain.setValueAtTime(0.05, t + dur - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  osc('sawtooth', 58, t, t + dur, filt('lowpass', 220, 0.7, g)); noise(t, dur, filt('lowpass', 500, 0.5, gain(g, 0.6)));
+  for (let T = t + 0.1; T < t + dur - 0.1; T += 0.2) { const c = gain(sfxBus.dry); env(c, T, 0.0005, 0.05, 0.01); osc('sine', 2900, T, T + 0.03, c); }
+  try { SFX.ding(sfxBus, t + dur); } catch (e) { }
 }
 
 // doccino della skincare: getto d'acqua continuo finché è acceso
@@ -166,9 +233,15 @@ export function shower(on) {
 // strofinio sul viso: il volume segue la velocità del dito ('schiuma' per il detergente, 'scrub' per lo scrub)
 let rub = null;
 export function rubStart(mode) {
+  if (window.__sfxLog) window.__sfxLog.push('strofina-' + mode);   // solo per le prove
   if (!ctx || rub) return;
   const g = gain(sfxBus.dry, 0);
-  const f = mode === 'scrub' ? filt('bandpass', 4200, 0.9, g) : filt('bandpass', 2600, 0.8, filt('lowpass', 5000, 0.7, g));
+  const f = mode === 'scrub' ? filt('bandpass', 4200, 0.9, g)
+    : mode === 'chasen' ? filt('bandpass', 3000, 0.7, filt('lowpass', 6000, 0.7, g))
+    : mode === 'cucchiaio' ? filt('bandpass', 800, 1.2, g)
+    : mode === 'sugo' ? filt('bandpass', 600, 2, g)
+    : mode === 'parmigiano' ? filt('highpass', 5000, 0.7, g)
+    : filt('bandpass', 2600, 0.8, filt('lowpass', 5000, 0.7, g));
   rub = { mode, g, src: loopNoise(f), speed: 0, last: null, acc: 0 };
   rub.iv = setInterval(() => { if (rub && rub.last && performance.now() - rub.last.t > 80) { rub.speed *= 0.5; rub.g.gain.setTargetAtTime(Math.min(1, rub.speed / 1.2) * 0.1, ctx.currentTime, 0.04); } }, 60);
 }
@@ -176,8 +249,13 @@ export function rubMove(x, y) {
   if (!rub) return; const r = rub, now = performance.now();
   if (r.last) { const dt = Math.max(1, now - r.last.t), sp = Math.hypot(x - r.last.x, y - r.last.y) / dt; r.speed = r.speed * 0.7 + Math.min(sp, 3) * 0.3; }
   r.last = { x, y, t: now }; const s = r.speed, t = ctx.currentTime;
-  r.g.gain.setTargetAtTime(Math.min(1, s / 1.2) * (r.mode === 'scrub' ? 0.09 : 0.12), t, 0.03);
+  const LV = { scrub: 0.09, chasen: 0.12, cucchiaio: 0.08, sugo: 0.2, parmigiano: 0.04 };
+  r.g.gain.setTargetAtTime(Math.min(1, s / 1.2) * (LV[r.mode] ?? 0.12), t, 0.03);
   r.acc += s;
+  if (r.mode === 'chasen') { if (r.acc > 0.5) { r.acc = 0; const n = 1 + Math.random() * 3 | 0; for (let k = 0; k < n; k++) bubble(sfxBus, t + Math.random() * 0.04, 1200 + Math.random() * 2500, 0.03 + Math.random() * 0.03, 1.8, 0.025); } return; }
+  if (r.mode === 'cucchiaio') { if (r.acc > 3) { r.acc = 0; const T = t + 0.01, c = gain(sfxBus.wet); env(c, T, 0.001, 0.05 + Math.random() * 0.04, 0.16); osc('sine', 2700 + Math.random() * 300, T, T + 0.2, c); osc('sine', 4300, T, T + 0.08, gain(c, 0.4)); } return; }
+  if (r.mode === 'sugo') { if (r.acc > 1.2) { r.acc = 0; bubble(sfxBus, t + 0.01, 200 + Math.random() * 250, 0.07 * Math.min(1, s), 1.6, 0.05); } return; }
+  if (r.mode === 'parmigiano') { if (r.acc > 0.3) { r.acc = 0; const n = 2 + Math.random() * 3 | 0; for (let k = 0; k < n; k++) { const T = t + Math.random() * 0.03, c = gain(sfxBus.dry); env(c, T, 0.0005, 0.05 + Math.random() * 0.06, 0.003); noise(T, 0.01, filt('bandpass', 5000 + Math.random() * 4000, 4, c)); } } return; }
   if (r.mode !== 'scrub' && r.acc > 0.6) { r.acc = 0; const n = 1 + Math.random() * 3 | 0; for (let k = 0; k < n; k++) bubble(sfxBus, t + Math.random() * 0.04, 2200 + Math.random() * 3500, 0.03 + Math.random() * 0.03, 1.8, 0.02); }
   if (r.mode === 'scrub' && r.acc > 0.35) { r.acc = 0; const n = 2 + Math.random() * 3 | 0; for (let k = 0; k < n; k++) { const T = t + Math.random() * 0.03, c = gain(sfxBus.dry); env(c, T, 0.0005, 0.1 + Math.random() * 0.1, 0.004); noise(T, 0.01, filt('bandpass', 3000 + Math.random() * 4000, 4, c)); } }
 }

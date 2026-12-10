@@ -15,6 +15,7 @@ import { tableZone } from '../world.js';
 import { buildKitchen, roundedFrame, starGeo } from '../scene2world.js';
 import { chawan, matchaTin, chashaku, chasen, kettle, tray, milkCup, milkJug, linen, spoon, yogurtBowl, pile, BOWL_INGREDIENTS, bowlSimilarity, heartGeo } from '../homeBreakfast.js';
 import { runChoiceQuiz } from './questionnaire.js';
+import { sfx, pour, rubStart, rubMove, rubEnd } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -147,6 +148,7 @@ async function matchaGame(ctx, set) {
   const B = set.bowl.position;
   // FASE 1 – matcha in polvere: il cucchiaino lo versa nella ciotolina
   await pick('tin');
+  sfx('latta');   // il coperchio della latta si apre
   await tween(400, (e) => { set.tin.lid.position = [0.045 + e * 0.07, 0, 0.03 + e * 0.04]; });
   for (let k = 0; k < 2; k++) {
     const sp = set.spoon, T = set.tin.position, home = sp.home;
@@ -154,6 +156,7 @@ async function matchaGame(ctx, set) {
     await tween(250, (e) => { sp.position[1] = T[1] + 0.14 - e * 0.03; });
     sp.scoop.visible = true;
     await tween(500, (e) => { sp.position = lerp3([T[0], T[1] + 0.11, T[2] + 0.1], [B[0], B[1] + 0.14, B[2] + 0.1], e); });
+    sfx('polvere', 0.1);   // la polvere scende nella ciotolina
     await tween(300, (e) => { sp.rotation = [0, 0, e * 1.2]; });
     sp.scoop.visible = false;
     const s0 = set.bowl.powder.scale[0];
@@ -161,6 +164,7 @@ async function matchaGame(ctx, set) {
     await tween(250, (e) => { sp.rotation = [0, 0, 1.2 * (1 - e)]; });
     if (k === 1) await tween(450, (e) => { sp.position = lerp3([B[0], B[1] + 0.14, B[2] + 0.1], home, e); sp.rotation = [0, 0.15 * e, 0]; });
   }
+  sfx('latta', 0.25);   // il coperchio si richiude
   await tween(300, (e) => { set.tin.lid.position = [0.115 - e * 0.07, 0, 0.07 - e * 0.04]; });
   // FASE 2 – acqua calda versata sulla polvere
   await pick('kettle');
@@ -170,6 +174,7 @@ async function matchaGame(ctx, set) {
   await tween(350, (e) => { K.rotation = [0, 0, -0.75 * e]; });
   stream.visible = true;
   set.bowl.lumps.forEach(L => { L.n.visible = true; L.n.scale = [0.006, 0.004, 0.006]; });
+  pour(1.4, 'acqua');   // acqua calda dal bollitore
   await tween(1400, (e) => {
     const sx = over[0] + 0.1, top = over[1] + 0.05, bot = B[1] + 0.02 + e * 0.03;
     stream.position = [sx, bot, B[2]]; stream.scale = [1, top - bot, 1];
@@ -192,6 +197,7 @@ async function matchaGame(ctx, set) {
   stream.mesh.mat = mat('#86b83c', { opacity: 0.9 }); stream.visible = false;
   await tween(400, (e) => { set.bowl.rotation = [0, 0, 1.0 * e]; });
   stream.visible = true;
+  pour(1.4, 'matcha');   // il matcha scende nella tazza con il latte
   await tween(1400, (e) => {
     const top = bOver[1] + 0.03, bot = C[1] + set.cup.level;
     stream.position = [bOver[0] - 0.1, bot, C[2]]; stream.scale = [1.4, top - bot, 1.4];
@@ -203,9 +209,11 @@ async function matchaGame(ctx, set) {
   await tween(400, (e) => { set.bowl.rotation = [0, 0, 1.0 * (1 - e)]; });
   const bAside = [ISL[0] - 0.16, ISL[1], ISL[2] + 0.12];   // la ciotolina si appoggia di lato, così la tazza va al centro
   await tween(700, (e) => { set.bowl.position = lerp3(bOver, bAside, e); });
+  sfx('tazza');
   // FASE 5 – la tazza si sposta al centro e si mescola con il cucchiaino di legno: matcha e latte si amalgamano
   const cHome = set.cup.position.slice(), cMid = [ISL[0] + 0.02, ISL[1], ISL[2] - 0.03];
   await tween(800, (e) => { set.cup.position = lerp3(cHome, cMid, e); });
+  sfx('tazza');
   set.spoon.homeRot = [0, 0.15, 0];
   await whisk(ctx, set.spoon, set.cup.position, 0, (p) => {
     set.cup.milk.mesh.mat = mat(mixHex('#fbf8f2', '#b9d47f', Math.round(p * 8) / 8), { rough: 0.5 });
@@ -268,11 +276,12 @@ function whisk(ctx, tool, center, level, onProgress, need, where, rad = 0.045, y
       if (flips > 2 && prog > 0.04) hint.classList.add('fade');   // movimento giusto (avanti e indietro): la scritta si dissolve
       if (prog >= 1) finish();
     };
-    layer.addEventListener('pointerdown', (e) => { id = e.pointerId; last = null; layer.setPointerCapture(id); move(e); });
-    layer.addEventListener('pointermove', move);
-    layer.addEventListener('pointerup', () => { id = null; });
+    const mode = where === 'nella tazza' ? 'cucchiaio' : 'chasen';   // chasen nella ciotolina, cucchiaino nella tazza
+    layer.addEventListener('pointerdown', (e) => { id = e.pointerId; last = null; layer.setPointerCapture(id); rubStart(mode); move(e); });
+    layer.addEventListener('pointermove', (e) => { if (e.pointerId === id) { const p = stagePt(e); rubMove(p.x, p.y); } move(e); });
+    layer.addEventListener('pointerup', () => { id = null; rubEnd(); });
     let fin = false;
-    const finish = async () => { if (fin) return; fin = true; layer.remove(); hint.classList.add('fade'); onProgress(1); await wait(500); setTimeout(() => hint.remove(), 900); const from = tool.position.slice(), rf = tool.rotation.slice(), rh = tool.homeRot || [0, 0, 0]; await tween(600, (e) => { tool.position = lerp3(from, home, e); tool.rotation = lerp3(rf, rh, e); }); done(); };
+    const finish = async () => { if (fin) return; fin = true; rubEnd(); layer.remove(); hint.classList.add('fade'); onProgress(1); await wait(500); setTimeout(() => hint.remove(), 900); const from = tool.position.slice(), rf = tool.rotation.slice(), rh = tool.homeRot || [0, 0, 0]; await tween(600, (e) => { tool.position = lerp3(from, home, e); tool.rotation = lerp3(rf, rh, e); }); done(); };
     if (window.__autoWhisk) { let t = 0; const f = (dt) => { t += dt; prog = Math.min(1, t / 1.2); onProgress(prog); fill.style.width = prog * 100 + '%'; if (prog > 0.06) hint.classList.add('fade'); tool.position = [center[0] + Math.sin(t * 20) * rad * 0.7, h + 0.004, center[2]]; if (prog >= 1) { anims.delete(f); finish(); } }; anims.add(f); }
   });
 }
@@ -313,12 +322,13 @@ async function bowlPart(ctx) {
     if (!id && Math.hypot(p.x - BC.x, p.y - BC.y) < BR) { let bd = 1e9; for (const [k, x] of Object.entries(placed)) { const d = Math.abs(BC.x + x * BR - p.x); if (d < 45 && d < bd) { bd = d; id = k; } } }
     if (!id) return;
     const ghost = top(pile(id)); ghost.scale = [1.4, 1.4, 1.4]; ghost.position = st.at(p.x, p.y); st.root.add(ghost);
-    drag = { id, ghost, pid: e.pointerId }; s.setPointerCapture(e.pointerId);
+    drag = { id, ghost, pid: e.pointerId }; s.setPointerCapture(e.pointerId); sfx('pick');
   });
   s.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.pid) return; const p = stagePt(e); drag.ghost.position = st.at(p.x, p.y); drag.ghost.position[2] = 1; });
   const drop = (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
     const p = stagePt(e), { id, ghost } = drag; drag = null; st.root.remove(ghost);
+    if (Math.hypot(p.x - BC.x, p.y - BC.y) < BR * 1.05) sfx('topping');
     if (Math.hypot(p.x - BC.x, p.y - BC.y) < BR * 1.05) placed[id] = Math.max(-0.82, Math.min(0.82, (p.x - BC.x) / BR));
     else delete placed[id];
     mine.setPlaced(placed);

@@ -4,6 +4,7 @@ import { Avatar3D } from './avatar3d.js';
 import { buildBedroom, ThirdPerson } from './world.js';
 import { M4 } from './m3d.js';
 import { canvas } from './engine.js';
+import { footstep } from './audio.js';
 
 const FRAMES = { face: { y: 1.5, dist: 1.3, ty: 1.5 }, body: { y: 0.98, dist: 4.1, ty: 0.86 } };
 
@@ -67,14 +68,22 @@ export class RoomView {
       this.camera.fov = s.fov ?? this.camera.fov;
       if (!this.avatar.scripted) this.avatar.walk = 0;   // scripted: camminata guidata dalla scena (es. verso la cassa)
       this.avatar.update(dt);
+      this.steps();
       this.extraTick?.(dt);
       this.onTick?.(dt);
       return;
     }
     const inp = (!this.paused && this.controls) ? this.controls.read() : { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
     this.player.update(dt, inp.move, inp.look);
+    this.steps();
     this.extraTick?.(dt);   // personaggi secondari e oggetti animati della scena
     this.onTick?.(dt);
+  }
+  // rumore dei passi: uno a ogni appoggio del piede nel ciclo della camminata
+  steps() {
+    const a = this.avatar, n = Math.floor(a.phase / Math.PI);
+    if (n !== this._stepN && a.walk > 0.25 && a.root.visible && !a.sit) footstep(0.6 + 0.4 * a.walk);
+    this._stepN = n;
   }
   // posiziona la protagonista (radice) e ne restituisce la matrice
   place(pos, yaw) {

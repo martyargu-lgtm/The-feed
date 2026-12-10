@@ -89,7 +89,7 @@ async function phonePart({ bindRoom }) {
   });
   // dopo pranzo, un momento di relax: poi la notifica fa vibrare il telefono
   await wait(1300);
-  const buzz = { t: 0 }; sfx('notifica');
+  const buzz = { t: 0 };
   room.extraTick = (dt) => { buzz.t += dt; if (phoneProp && buzz.t < 0.6) phoneProp.children[0].rotation = [0, Math.PI / 2, Math.sin(buzz.t * 60) * 0.08]; };
   await wait(700);
   const ticks = new Set();
@@ -273,7 +273,7 @@ async function onlineStore() {
   window.__s5o = { pick: (k, i) => { cur = k; idx = i; sel[k] = items()[i].id; refresh(); }, sel };
   if (window.__s5online) for (const [k, i] of Object.entries(window.__s5online)) window.__s5o.pick(k, i);
   await new Promise(r => buy.addEventListener('click', () => { if (!buy.classList.contains('off')) r(); }));
-  buy.classList.add('pressed');
+  buy.classList.add('pressed'); sfx('acquisto');   // notifica di acquisto
   await wait(300);
   await fadeToWhite(() => { st.dispose(); cleanups.delete(st.dispose); view.remove(); });
   return { ...sel };
@@ -503,6 +503,7 @@ async function checkout(ctx) {
   await wait(500);
   // il sacchetto con gli acquisti compare sul banco
   const bag = shopBag(); bag.position = [C[0] - 0.14, 1.03, S.meCassa[2] + 0.22]; bag.rotation = [0, Math.PI / 2, 0]; bag.scale = [0.001, 0.001, 0.001]; room.level.root.add(bag);   // sacchetto con gli acquisti
+  sfx('acquisto');   // notifica di acquisto alla cassa
   await ctx.tween(380, (e) => { const s = Math.max(0.001, 0.8 * e * (1 + 0.15 * Math.sin(e * Math.PI))); bag.scale = [s, s, s]; });
   // [DIALOGO COMMESSA – CHIUSURA]
   const talk = new WorldTalk(room);
