@@ -1,8 +1,9 @@
 // AUDIO: colonna sonora «Caffè delle 8» (bossa nova) ed effetti sonori, tutto generato con la Web Audio API
-// (nessun file audio, nessun diritto d'autore). La musica parte al primo tocco ed è tenuta bassa sotto gli effetti.
+// (nessun file audio, nessun diritto d'autore). Dal 14/12 la musica è spenta (MUSIC_ON = false): restano solo gli effetti.
 // Uso: import { sfx, shower, rubStart, rubMove, rubEnd } from './audio.js';
 //      sfx(nome, ritardoSecondi?) — nomi in SFX qui sotto; footstep(), runstep(), pour(), oven(), shower(), rubStart/rubMove/rubEnd
 
+const MUSIC_ON = false;     // 14/12: niente musica di sottofondo, solo effetti sonori (per riattivarla: true)
 const MUSIC_LEVEL = 0.26;   // volume della musica (gli effetti stanno a 1): bassa, non copre gli effetti
 const SFX_LEVEL = 1;
 const MUTE_KEY = 'thefeed-muted';
@@ -96,7 +97,7 @@ const SONG = {
 };
 let seq = null;
 function startMusic() {
-  if (seq || !ctx) return;
+  if (!MUSIC_ON || seq || !ctx) return;
   const t0 = ctx.currentTime;
   musicBus.out.gain.setValueAtTime(0.0001, t0); musicBus.out.gain.exponentialRampToValueAtTime(1, t0 + 2.5);   // entra in dissolvenza
   seq = { step: 0, next: t0 + 0.1 };
@@ -290,7 +291,7 @@ export function setMuted(on) {
   if (muted) { shower(false); rubEnd(); }
 }
 
-// I browser permettono l'audio solo dopo un gesto: al primo tocco (INIZIA, CONTINUA…) parte la musica.
+// I browser permettono l'audio solo dopo un gesto: al primo tocco (INIZIA, CONTINUA…) si attiva l'audio (musica solo se MUSIC_ON).
 function unlock() {
   if (!init()) return;
   if (ctx.state !== 'running') ctx.resume().catch(() => { });
