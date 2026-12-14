@@ -1,7 +1,7 @@
 // AUDIO: colonna sonora «Caffè delle 8» (bossa nova) ed effetti sonori, tutto generato con la Web Audio API
 // (nessun file audio, nessun diritto d'autore). La musica parte al primo tocco ed è tenuta bassa sotto gli effetti.
 // Uso: import { sfx, shower, rubStart, rubMove, rubEnd } from './audio.js';
-//      sfx(nome, ritardoSecondi?) — nomi in SFX qui sotto; footstep(), pour(), oven(), shower(), rubStart/rubMove/rubEnd
+//      sfx(nome, ritardoSecondi?) — nomi in SFX qui sotto; footstep(), runstep(), pour(), oven(), shower(), rubStart/rubMove/rubEnd
 
 const MUSIC_LEVEL = 0.26;   // volume della musica (gli effetti stanno a 1): bassa, non copre gli effetti
 const SFX_LEVEL = 1;
@@ -195,6 +195,23 @@ export function footstep(v = 1) {
   const g = gain(pn); env(g, t, 0.002, 0.16 * a, 0.07); noise(t, 0.09, filt('bandpass', 900 + Math.random() * 300, 1.1, g));
   const th = gain(pn); env(th, t, 0.002, 0.18 * a, 0.05); osc('sine', 85 + Math.random() * 15, t, t + 0.08, th);
   const c = gain(pn); env(c, t + 0.012, 0.0008, 0.05 * a, 0.012); noise(t + 0.012, 0.02, filt('bandpass', 3200, 2, c));
+}
+// passi di corsa sul sentiero del parco (terra battuta e ghiaia): più pesanti, con lo scricchiolio dei sassolini.
+// v = intensità (0…1, cresce con la velocità); land = atterraggio dopo un salto (tonfo più forte)
+export function runstep(v = 1, land = false) {
+  if (window.__sfxLog) window.__sfxLog.push(land ? 'atterraggio' : 'passo-corsa');   // solo per le prove
+  if (!ctx || ctx.state !== 'running' || muted) return;
+  const t = ctx.currentTime + 0.01, a = Math.min(1, v) * (0.85 + Math.random() * 0.3) * (land ? 1.5 : 1);
+  stepSide = -stepSide; const pn = ctx.createStereoPanner(); pn.pan.value = stepSide * 0.18; pn.connect(sfxBus.dry);
+  // impatto del piede (tonfo sordo)
+  const th = gain(pn); env(th, t, 0.002, 0.24 * a, land ? 0.12 : 0.07);
+  const o = osc('sine', 110, t, t + 0.14, th); o.frequency.setValueAtTime(land ? 120 : 105 + Math.random() * 15, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.1);
+  // terra battuta
+  const g = gain(pn); env(g, t, 0.002, 0.15 * a, land ? 0.12 : 0.08); noise(t, 0.14, filt('bandpass', 650 + Math.random() * 200, 0.9, g));
+  // ghiaia che scricchiola sotto la suola
+  const n = land ? 9 : 5 + Math.floor(Math.random() * 3);
+  for (let k = 0; k < n; k++) { const T = t + 0.004 + Math.random() * (land ? 0.09 : 0.06), c = gain(pn);
+    env(c, T, 0.0005, (0.05 + Math.random() * 0.04) * a, 0.008 + Math.random() * 0.012); noise(T, 0.03, filt('bandpass', 2200 + Math.random() * 3200, 2.5, c)); }
 }
 // liquido versato per `dur` secondi ('acqua' dal bollitore, 'matcha' nella tazza): il suono sale mentre il recipiente si riempie
 export function pour(dur, kind = 'acqua') {

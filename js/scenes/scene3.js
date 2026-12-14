@@ -24,6 +24,7 @@ import { ICON_JUMP } from '../input.js';
 import { PRESETS } from '../presets.js';
 import { WorldTalk, slide, faceTo, polaroid } from './scene2.js';
 import { fittedZones } from '../faceFX.js';
+import { runstep } from '../audio.js';
 
 const ui = () => document.getElementById('ui');
 const glEl = () => document.getElementById('gl');
@@ -398,6 +399,12 @@ class ParkView {
     this.shadowBox = { center: [0, 1, 0], size: 7 };
     this.onTick = null; this.extraTick = null; this.shot = null;
   }
+  // passi sul sentiero: uno a ogni appoggio del piede (corsa e camminata verso la panchina), mai in aria durante il salto
+  steps() {
+    const a = this.avatar, n = Math.floor(a.phase / Math.PI), ground = a.root.position[1] < 0.02;
+    if (n !== this._stepN && ground && a.walk > 0.25 && a.root.visible && !a.sit) runstep(0.55 + 0.45 * a.walk);
+    this._stepN = n;
+  }
   update(dt) {
     this.extraTick?.(dt);
     if (this.shot) {
@@ -407,6 +414,7 @@ class ParkView {
       this.camera.target = this.camT.slice(); this.camera.fov = s.fov ?? this.camera.fov;
     }
     const p = this.avatar.root.position; this.shadowBox.center = [p[0], 1, p[2]];
+    this.steps();
     this.onTick?.(dt);
   }
 }
@@ -550,7 +558,7 @@ async function runGame(c2) {
       if (Math.abs(pr.d) > lim || pr.s < 0.4) { const q = path.at(Math.max(0.4, pr.s)), dd = clamp(pr.d, -lim, lim); x = q.x + q.nx * dd; z = q.z + q.nz * dd; pr = { s: Math.max(0.4, pr.s), d: dd }; }
       lastS = pr.s; lastD = pr.d;
       // salto
-      if (vy || y > 0) { y += vy * dt; vy -= 11 * dt; if (y <= 0) { y = 0; vy = 0; } }
+      if (vy || y > 0) { y += vy * dt; vy -= 11 * dt; if (y <= 0) { y = 0; vy = 0; runstep(1, true); } }   // atterraggio: tonfo
       avatar.root.position = [x, y, z];
       const pitch = 0.1 * Math.min(1, speed / 4) + (stumble > 0 ? Math.sin(stumble * Math.PI) * 0.35 : 0);
       avatar.root.rotation = [pitch, heading, 0];
